@@ -1981,6 +1981,7 @@ function paintColLabels(host) {
   cols.textContent = "";
   for (const spec of on) {
     const cell = document.createElement("div");
+    cell.setAttribute("role", "columnheader");
     cell.className = `dl-col col-head-label${spec.numeric ? " is-num" : ""}`;
     if (spec.id === "open") cell.classList.add("col-open");
     cell.textContent = spec.label;
@@ -1995,23 +1996,30 @@ function renderColHead() {
     head.textContent = "";
     head.appendChild(Object.assign(document.createElement("div"), { className: "col-head-icon" }));
     const name = document.createElement("div");
+    name.setAttribute("role", "columnheader");
     name.className = "col-head-label col-head-name";
     name.textContent = "Name";
     head.appendChild(name);
 
     const size = document.createElement("div");
+    size.setAttribute("role", "columnheader");
     size.className = "col-head-label dl-size is-num";
     size.textContent = "Size";
     size.classList.toggle("hidden", !columnOn("size"));
     head.appendChild(size);
 
     const status = document.createElement("div");
+    status.setAttribute("role", "columnheader");
     status.className = "col-head-label col-head-status";
     status.textContent = activeFilter === "error" ? "Reason" : "Status";
     head.appendChild(status);
 
     paintColLabels(head);
-    head.appendChild(Object.assign(document.createElement("div"), { className: "col-head-actions" }));
+    const actions = document.createElement("div");
+    actions.setAttribute("role", "columnheader");
+    actions.setAttribute("aria-label", "Actions");
+    actions.className = "col-head-actions";
+    head.appendChild(actions);
   }
   syncColLayout();
 }
@@ -2041,6 +2049,7 @@ function fillCols(li, dl) {
     box.textContent = "";
     for (const spec of on) {
       const cell = document.createElement("div");
+      cell.setAttribute("role", "gridcell");
       cell.className = `dl-col${spec.numeric ? " is-num" : ""}`;
       if (spec.id === "open") cell.classList.add("col-open");
       cell.dataset.col = spec.id;
@@ -2158,10 +2167,10 @@ async function syncViewMenu() {
 // Rows are built once and then updated field-by-field. A full innerHTML
 // rewrite on every poll tick would kill hover state, transitions and focus.
 function createItemEl(dl) {
-  const li = document.createElement("li");
+  const li = document.createElement("div");
   li.className = "dl-item";
   li.dataset.gid = dl.gid;
-  li.setAttribute("role", "option");
+  li.setAttribute("role", "row");
   li.setAttribute("aria-selected", "false");
   li.tabIndex = -1;
   li.innerHTML = `
@@ -2169,7 +2178,7 @@ function createItemEl(dl) {
       <span class="dl-icon" aria-hidden="true"></span>
       <span class="dl-grip" title="Drag to reorder the queue — or ${altArrowHint()}">${GRIP_ICON}</span>
     </div>
-    <div class="dl-name-cell">
+    <div class="dl-name-cell" role="gridcell">
       <button type="button" class="dl-name"></button>
       <span class="dl-scan hidden"></span>
       <span class="dl-package hidden"></span>
@@ -2178,13 +2187,13 @@ function createItemEl(dl) {
       <span class="dl-priority hidden"></span>
       <span class="dl-cap hidden"></span>
     </div>
-    <div class="dl-size is-num"></div>
-    <div class="dl-status-cell">
+    <div class="dl-size is-num" role="gridcell"></div>
+    <div class="dl-status-cell" role="gridcell">
       <div class="dl-bar-track"><div class="dl-bar-fill"></div></div>
       <span class="dl-status-text"></span>
     </div>
     <div class="dl-cols"></div>
-    <div class="dl-actions"></div>
+    <div class="dl-actions" role="gridcell"></div>
   `;
   return li;
 }
@@ -2460,12 +2469,12 @@ const sectionEls = new Map();
 function sectionEl(status) {
   let el = sectionEls.get(status);
   if (!el) {
-    el = document.createElement("li");
+    el = document.createElement("div");
     el.className = "dl-section";
     el.dataset.section = status;
-    el.setAttribute("role", "presentation");
+    el.setAttribute("role", "row");
     el.innerHTML = `
-      <div class="dl-section-top">
+      <div class="dl-section-top" role="gridcell">
         <span class="dl-section-label"></span>
         <span class="dl-section-count"></span>
         <button class="dl-section-link" type="button">View all</button>
@@ -3597,7 +3606,7 @@ function buildTable(name, title, columns) {
   const wrap = el("div", "detail-table-wrap hidden");
   wrap.dataset.table = name;
   const head = el("div", "detail-table-head");
-  head.appendChild(el("h4", null, title));
+  head.appendChild(el("h3", null, title));
   head.appendChild(el("span", "detail-table-count"));
   wrap.appendChild(head);
 

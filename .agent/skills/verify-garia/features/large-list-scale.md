@@ -32,12 +32,12 @@ Preconditions:
   ```
 
 - **Render and scroll.** Choose All Downloads with `./helpers/control-garia browser filter --name "All Downloads"`. Read `#view-count` with `./helpers/control-garia browser eval --expr "document.getElementById('view-count').textContent"`. It should report at least 500 items; scroll to the bottom and confirm the last row is visible.
-- **Filter and select.** Choose Queued with `./helpers/control-garia browser filter --name Queued`, then click a visible row with `./helpers/control-garia browser click --css '#download-list [role="option"]:not(.hidden)'`. `./helpers/control-garia browser eval --expr "document.querySelector('#download-list [role=option][aria-selected=true]')?.dataset.name"` returns the selected row name.
+- **Filter and select.** Choose Queued with `./helpers/control-garia browser filter --name Queued`, then click a visible row with `./helpers/control-garia browser click --css '#download-list .dl-item:not(.hidden)'`. `./helpers/control-garia browser eval --expr "document.querySelector('#download-list .dl-item[aria-selected=true]')?.dataset.name"` returns the selected row name.
 - **Restore after a hidden render.** Start filtering and hide the page in the same browser turn with `./helpers/control-garia browser eval --expr "document.querySelector('#filter-bar .nav-item[data-filter=all]').click(); Object.defineProperty(document,'hidden',{configurable:true,value:true}); document.dispatchEvent(new Event('visibilitychange'))"`. Then restore with `./helpers/control-garia browser eval --expr "Object.defineProperty(document,'hidden',{configurable:true,value:false}); document.dispatchEvent(new Event('visibilitychange'))"`. The visible All Downloads view and its row count recover after the next poll. This simulates the page lifecycle only; it is not proof of native Tauri window hiding.
 - **Proof.** `evidence/large-list-scale/all-524-rows.png` shows the 524-row All Downloads view. `all-524-rows.json` records its visible row count and connection status; `queued-selection.json` records the filtered row selection.
 
 ## Gotchas
 
-- Browser-dev evidence uses Chromium and mock aria2; it does not prove WebKitGTK paint or layout performance.
+- Browser-dev evidence uses Chromium and mock aria2; it does not prove WebKitGTK paint or layout performance. The two differ: writing an unchanged value to the DOM costs nothing in Chromium, and most of a core with 3000 rows in WebKitGTK. Measure the CPU of `WebKitWebProcess` in the real app.
 - Do not use the wall-clock total for adding the 500 mock rows as a render-time measurement.
 - The hidden lifecycle simulation is not a substitute for testing hide/restore on a native Wayland session.

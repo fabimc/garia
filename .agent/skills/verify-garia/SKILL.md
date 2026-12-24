@@ -52,7 +52,7 @@ If none exist, launch exits with a clear error and the checked paths.
 - Mock answers `aria2.getGlobalStat`.
 - UI HTTP 200 at the recorded `uiUrl`.
 - Status text `#conn-text` contains `aria2 ·` (connected), not `connecting…` / `aria2 unreachable`.
-- `#download-list [role=option]` has at least one seeded mock row.
+- `#download-list .dl-item` has at least one seeded mock row.
 - Sidebar wordmark reads `garia`.
 
 Optional: `GARIA_RUN_ID=my-run ./helpers/control-garia launch`.
@@ -80,7 +80,7 @@ Prefer feature recipes under `features/`. Stable handles from this repo:
 | `#open-modal-btn` / text `Add download` | Opens the add dialog |
 | `#modal-url-input`, `#modal-ok`, `#modal-cancel` | Add dialog fields |
 | `#filter-bar .nav-item` + label (`All Downloads`, `Active`, `Queued`, `Torrents`, …) | Sidebar filters; sets `#view-title` |
-| `#download-list` `role=listbox` / children `role=option` with `data-gid`, `data-name`, `data-status` | Download rows |
+| `#download-list .dl-item` (`role=row` in the `Downloads` grid) with `data-gid`, `data-name`, `data-status` | Download rows. Section headings are `role=row` too, so select by class |
 | `.dl-actions [data-action="stop"]` / `[data-action="resume"]` / `[data-action="remove"]` | Per-row pause/resume/remove |
 | `browser click-named --name '…' --action resume` | Click one row action by visible name |
 | `.dl-name` click | Opens `#detail-pane` |

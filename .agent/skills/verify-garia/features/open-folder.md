@@ -25,7 +25,7 @@ Preconditions:
 
 - **Plain browser-dev is unavailable.** Before the stub reload, choose Completed and evaluate `document.getElementById("open-download-folder").disabled`. Expect `true`.
 - **Open Download Folder.** Run `./helpers/control-garia browser filter --name Completed`, then `./helpers/control-garia browser click --css '#open-download-folder'`. Evaluate `window.__gariaInvokes.filter(c => c.cmd === "open_folder").map(c => c.payload.path)` and expect `["/home/garia/Downloads"]`.
-- **Open Containing Folder.** Run `./helpers/control-garia browser press --css '#download-list [role=option][data-name="annual-report.pdf"]' --key Shift+F10`, then `./helpers/control-garia browser click --role menuitem --name 'Open Containing Folder'`. The newest recorded `open_folder` path is `/Users/me/Downloads`.
+- **Open Containing Folder.** Run `./helpers/control-garia browser press --css '#download-list .dl-item[data-name="annual-report.pdf"]' --key Shift+F10`, then `./helpers/control-garia browser click --role menuitem --name 'Open Containing Folder'`. The newest recorded `open_folder` path is `/Users/me/Downloads`.
 - **Missing folder.** Repeat Open Containing Folder on `Keynote.f251.webm`. `#notice-text` reads `Couldn't open the folder: /Users/me/Downloads/Video is not an existing folder`.
 - **Proof.** Screenshot plus `browser snapshot` after each action, and the evaluated `__gariaInvokes` paths, under `evidence/open-folder/`.
 - **Native-only checks.** In the Tauri app, each entry point opens the file manager on the folder; a deleted folder gives the same notice; the tray and Download menu items open it once per click.
@@ -34,5 +34,5 @@ Preconditions:
 
 - The stub proves which native command the UI calls with which path, and how it shows a refusal. It does not prove a file manager opened; that stays a native check.
 - The stub lasts for one page load. A plain `browser reload` or navigation drops it, and the page returns to browser-dev behavior.
-- Select rows by `data-name` within the current filter. The first `[role=option]` in the DOM may be a row hidden by the filter.
+- Select rows by `data-name` within the current filter. The first `.dl-item` in the DOM may be a row hidden by the filter.
 - Mock rows use `/Users/me/Downloads` paths; that is mock data, not a platform claim.

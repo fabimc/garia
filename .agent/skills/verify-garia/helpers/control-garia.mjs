@@ -361,7 +361,7 @@ async function cmdLaunch() {
         () => (document.getElementById("conn-text")?.textContent || "").includes("aria2 ·"),
         { timeout: 20000 },
       );
-      const listCount = await page.locator("#download-list [role='option']:not(.hidden)").count();
+      const listCount = await page.locator("#download-list .dl-item:not(.hidden)").count();
       return listCount > 0;
     } finally {
       await browser.close(); // disconnects CDP client; leaves Chrome process running
@@ -447,7 +447,7 @@ async function cmdDoctor() {
     try {
       await sleep(300);
       report.connectedLabel = await page.locator("#conn-text").textContent();
-      report.rowCount = await page.locator("#download-list [role='option']:not(.hidden)").count();
+      report.rowCount = await page.locator("#download-list .dl-item:not(.hidden)").count();
       report.viewTitle = await page.locator("#view-title").textContent();
       report.brandVisible = (await page.locator(".wordmark").textContent())?.replace(/\s+/g, "") === "garia";
     } finally {
@@ -571,7 +571,7 @@ function expectedDownloadName(url) {
 }
 
 async function visibleRows(page) {
-  return page.locator("#download-list [role='option']:not(.hidden)").evaluateAll((els) =>
+  return page.locator("#download-list .dl-item:not(.hidden)").evaluateAll((els) =>
     els.map((el) => ({
       gid: el.dataset.gid,
       name: el.dataset.name,
@@ -817,11 +817,11 @@ async function cmdBrowser(argv) {
     if (!name) die("click-named requires --name");
     if (!action) die("click-named requires --action");
     await withPage(async (page) => {
-      const visible = page.locator("#download-list [role='option']:not(.hidden)").filter({ hasText: name }).first();
+      const visible = page.locator("#download-list .dl-item:not(.hidden)").filter({ hasText: name }).first();
       // Pin the row by gid: once the action moves it out of the current filter
       // it is hidden, and the visible-row locator would no longer match it.
       const gid = await visible.getAttribute("data-gid");
-      const row = page.locator(`#download-list [role='option'][data-gid="${gid}"]`);
+      const row = page.locator(`#download-list .dl-item[data-gid="${gid}"]`);
       await row.locator(`.dl-actions [data-action="${action}"]`).click();
       await sleep(800);
       const status = await row.getAttribute("data-status", { timeout: 2000 }).catch(() => null);
@@ -834,7 +834,7 @@ async function cmdBrowser(argv) {
     const name = args.name || args._[0];
     if (!name) die("open-detail requires --name");
     await withPage(async (page) => {
-      const row = page.locator("#download-list [role='option']:not(.hidden)").filter({ hasText: name }).first();
+      const row = page.locator("#download-list .dl-item:not(.hidden)").filter({ hasText: name }).first();
       // Name click opens the docked inspector (Enter / dblclick / ⌘I also work).
       await row.locator(".dl-name").click();
       await page.locator("#detail-pane:not(.hidden)").waitFor({ timeout: 8000 });
@@ -848,10 +848,10 @@ async function cmdBrowser(argv) {
     const name = args.name || args._[0];
     if (!name) die("pause-named requires --name");
     await withPage(async (page) => {
-      const visible = page.locator("#download-list [role='option']:not(.hidden)").filter({ hasText: name }).first();
+      const visible = page.locator("#download-list .dl-item:not(.hidden)").filter({ hasText: name }).first();
       // Pin by gid: under the Active filter the paused row is hidden next poll.
       const gid = await visible.getAttribute("data-gid");
-      const row = page.locator(`#download-list [role='option'][data-gid="${gid}"]`);
+      const row = page.locator(`#download-list .dl-item[data-gid="${gid}"]`);
       await row.locator('.dl-actions [data-action="stop"]').click();
       await sleep(800);
       const status = await row.getAttribute("data-status", { timeout: 2000 }).catch(() => null);
