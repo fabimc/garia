@@ -1894,3 +1894,25 @@ test("text colors keep 4.5:1 on the surfaces they sit on, in both themes", () =>
     }
   }
 });
+
+test("every view's own columns fit the list, down to the narrowest window", () => {
+  const main = readFileSync(new URL("./main.js", import.meta.url), "utf8");
+  const part = (from, to) => main.slice(main.indexOf(from), main.indexOf(to, main.indexOf(from)));
+  const code = part("const COLUMNS = [", "const COLUMNS_KEY") + part("const ROOMY", "let listWidth")
+    + part("const COL_GAP_MIN", "function columnChosen") + part("function colTracks", "function rootFontPx");
+  const { views, need, densityFor } = vm.runInNewContext(`${code}
+    ({ views: VIEW_COLUMN_DEFAULTS, densityFor, need(ids, density, reasons) {
+      const tracks = colTracks(ids, density, reasons);
+      return narrowest(tracks, 16) + COL_GAP_MIN * (tracks.length - 1);
+    } })`);
+  // 416: the list beside the inspector in the narrowest window that docks it.
+  for (const width of [416, 562, 720, 826, 1200]) {
+    for (const [view, ids] of Object.entries(views)) {
+      const density = densityFor(width, ids, ids, view === "error");
+      assert.ok(need(ids, density, view === "error") <= width, `${view} at ${width}px`);
+    }
+  }
+  assert.equal(densityFor(826, views.all, views.all, false), 0);
+  // One more column than fits is shown and scrolls; it does not hide the rest.
+  assert.equal(densityFor(826, [...views.all, "source", "category"], views.all, false), 0);
+});

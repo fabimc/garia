@@ -92,8 +92,8 @@ aria2 keeps stopped downloads in memory only. Its session file holds unfinished 
 - Folder actions (toolbar, tray, menu, empty Completed state, Show Folder) call the native `open_folder` command, which accepts existing directories only, rather than granting the webview `openPath` on arbitrary paths.
 - Turning a column on removes that number from the one-line summary. Speed is in the Status line only while the Speed column is off.
 - The Speed column and the inspector's Speed fact show download speed only for active rows; paused and other non-active rows must not show stale aria2 speeds. Seeding rows show upload speed instead.
-- When the list is narrower than 720px (small window, or the inspector beside it), speed/ETA/source-style columns are not painted and Status carries the speed. The user's column choice is kept. This is done in `syncColLayout`, which writes the grid inline — CSS cannot override it.
-- Details live in a side inspector (`#detail-pane`) that follows the selection. Below 900px it is a sheet over the list. Escape closes a dialog first, then the inspector — never both at once.
+- The list never makes its own columns scroll sideways. When a view's columns do not fit, speed/ETA/source-style columns are not painted and Status carries the speed; narrower still, Size goes too. The limit is worked out from the columns (`densityFor`), not from a fixed width. Columns the user added to a view do not count: they scroll. The user's column choice is kept. The tracks come from `syncColLayout`, which writes the grid inline — CSS cannot override it.
+- Details live in a side inspector (`#detail-pane`) that follows the selection. At 1000px and below it is a sheet over the list. Escape closes a dialog first, then the inspector — never both at once.
 - With several rows selected, the inspector's speed cap and Start at apply only to rows that can still run (active, queued, paused). Clearing a start time applies to all, which also drops a stale one left on a finished row.
 - Detail panel asks the full key set for one gid only so the list poll stays narrow.
 - `getServers` / `getPeers` only while running — aria2 errors otherwise.

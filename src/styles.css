@@ -373,8 +373,9 @@ html.in-app .statusbar {
     box-shadow: none;
     display: flex;
     align-items: center;
-    flex-wrap: nowrap;
-    gap: 0.75rem;
+    /* The buttons take a second line when the title leaves them no room. */
+    flex-wrap: wrap;
+    gap: 0.55rem 0.75rem;
     -webkit-app-region: drag;
 }
 
@@ -389,7 +390,7 @@ html.in-app .statusbar {
     align-items: baseline;
     gap: 0.55rem;
     min-width: 0;
-    flex: 0 0 auto;
+    flex: 1 0 auto;
 }
 
 .content-title h1 {
@@ -410,11 +411,9 @@ html.in-app .statusbar {
 }
 
 .content-actions {
-    margin-left: auto;
     display: flex;
     align-items: center;
-    flex-wrap: nowrap;
-    justify-content: flex-end;
+    flex-wrap: wrap;
     gap: 0.4rem;
     min-width: 0;
 }
@@ -423,7 +422,7 @@ html.in-app .statusbar {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    padding: 0.32rem 0.75rem;
+    padding: 0.32rem 0.62rem;
     border-radius: 999px;
     border: 1px solid var(--border-strong);
     background: transparent;
@@ -468,8 +467,7 @@ html.in-app .statusbar {
     border: 1px solid var(--border-strong);
     background: var(--bg);
     color: var(--muted);
-    flex: 0 1 190px;
-    min-width: 108px;
+    width: 108px;
     transition: border-color 0.15s;
 }
 .search-field:focus-within {
@@ -1013,22 +1011,19 @@ html.in-app .statusbar {
 }
 
 .dl-bar-track {
-    width: 96px;
-    flex: 0 0 96px;
+    width: 72px;
+    flex: 0 0 72px;
     height: 7px;
     border-radius: 999px;
     background: color-mix(in srgb, var(--muted) 22%, transparent);
     overflow: hidden;
     position: relative;
 }
-/* Compact list (see setCompactList): Status also carries the speed, so the
+/* Compact list (see densityFor): Status also carries the speed, so the
    bar gives up width to the text rather than cutting it. */
 .dl-table.is-compact .dl-bar-track {
-    width: 48px;
-    flex-basis: 48px;
-}
-.dl-table.is-compact {
-    --col-gap: 0.5rem;
+    width: 38px;
+    flex-basis: 38px;
 }
 
 /* Full width and slid into place, rather than sized: a width is a layout on
@@ -2755,15 +2750,19 @@ html.in-app .prefs-main {
     line-height: 1;
 }
 
-@media (max-width: 1000px) {
-    .content-header {
-        flex-wrap: wrap;
-        row-gap: 0.55rem;
+@media (min-width: 1200px) {
+    .search-field {
+        width: 190px;
     }
+}
+
+@media (max-width: 1000px) {
     .content-actions {
         width: 100%;
-        justify-content: flex-start;
-        flex-wrap: wrap;
+    }
+    .search-field {
+        flex: 1 1 108px;
+        max-width: 190px;
     }
     .statusbar {
         flex-wrap: wrap;
@@ -2801,8 +2800,16 @@ html.in-app .prefs-main {
         justify-content: center;
         padding-inline: 0.2rem;
     }
+    /* The logo and the button do not fit side by side in the rail. */
     .sidebar-header {
-        justify-content: center;
+        flex-direction: column;
+        padding-inline: 0;
+        gap: 0.35rem;
+    }
+    .logo-mark {
+        width: 40px;
+        height: 40px;
+        margin: 0;
     }
     .panel-toggle {
         margin-left: 0;
@@ -2814,10 +2821,9 @@ html.in-app .prefs-main {
         max-width: 100%;
         flex-wrap: wrap;
     }
-    /* Column tracks are set inline by syncColLayout (main.js), which also
-       drops columns when the list is narrow — a rule here would never win. */
     .search-field {
         flex: 1 1 160px;
+        max-width: none;
     }
 }
 
@@ -3007,8 +3013,9 @@ html.prefs.in-app .modal {
 
 /* ── Detail panel ────────────────────────────────────────────────────── */
 .detail-pane {
-    width: min(38vw, 460px);
-    min-width: 320px;
+    /* What is left once the sidebar and the narrowest list have theirs. */
+    width: clamp(320px, 100vw - 690px, 460px);
+    flex-shrink: 0;
     border-left: 1px solid var(--border);
     background: var(--surface);
     display: flex;
@@ -3591,10 +3598,10 @@ html.prefs.in-app .modal {
 }
 
 /* Beside the list while there is room for both (the list goes
-   compact on its own — see COMPACT_LIST_PX in main.js). Below that a bottom
+   compact on its own — see densityFor in main.js). Below that a bottom
    dock left ~4 rows and ~100px of inspector, so the inspector becomes a sheet
    over the list instead: full height, list still visible at the left edge. */
-@media (max-width: 900px) {
+@media (max-width: 1000px) {
     .content-body {
         position: relative;
     }
