@@ -143,7 +143,9 @@ globalThis.gariaIsVideoPage = isVideoPage;
 
 const host = document.createElement("div");
 host.setAttribute("data-garia", "download-chip");
-const shadow = host.attachShadow({ mode: "open" });
+// Closed, and deaf to scripted clicks: the page around it must not be able to
+// press the button.
+const shadow = host.attachShadow({ mode: "closed" });
 
 const style = document.createElement("style");
 style.textContent = `
@@ -325,6 +327,7 @@ function schedule() {
 }
 
 action.addEventListener("click", (event) => {
+  if (!event.isTrusted) return;
   event.preventDefault();
   event.stopPropagation();
   const url = pageKey();
@@ -341,6 +344,7 @@ action.addEventListener("click", (event) => {
 });
 
 hide.addEventListener("click", (event) => {
+  if (!event.isTrusted) return;
   event.preventDefault();
   event.stopPropagation();
   dismiss(pageKey());

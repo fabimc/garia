@@ -3,6 +3,10 @@
 // starts a download the background would then have to cancel. Hold Ctrl
 // or Alt to leave the file with the browser. Options → Click capture
 // turns the whole intercept off.
+//
+// Only a person's click counts. A page can click its own links from a script,
+// and each one would open Garia. A download a page starts that way is still
+// the browser's, and download takeover sees it there.
 
 const api = globalThis.browser?.runtime ? globalThis.browser : globalThis.chrome;
 
@@ -36,6 +40,7 @@ function sendFileCapture(href, name) {
 // well as click: the message is async, and mousedown gives it a head start
 // over downloads.onCreated.
 function sendBypass(event) {
+  if (!event.isTrusted) return;
   if (event.defaultPrevented || event.button !== 0) return;
   if (!event.altKey && !event.ctrlKey) return;
   const a = event.target.closest?.("a[href]");
@@ -51,6 +56,7 @@ function sendBypass(event) {
 document.addEventListener("mousedown", sendBypass, true);
 
 document.addEventListener("click", (event) => {
+  if (!event.isTrusted) return;
   if (event.altKey || event.ctrlKey) {
     sendBypass(event);
     return;

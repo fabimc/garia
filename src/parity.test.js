@@ -789,6 +789,7 @@ test("extension leaves Alt- and Ctrl-clicked file links to the browser", () => {
   vm.runInContext(source, sandbox);
   let prevented = false;
   const event = {
+    isTrusted: true,
     button: 0, altKey: true, ctrlKey: false, shiftKey: false,
     target: { closest: () => ({ href: "https://example.test/file.zip", getAttribute: () => "" }) },
     preventDefault: () => { prevented = true; },
@@ -815,6 +816,17 @@ test("extension leaves Alt- and Ctrl-clicked file links to the browser", () => {
   assert.equal(prevented, true);
   assert.equal(messages[0].type, "capture");
   assert.equal(messages[0].url, "https://example.test/file.zip");
+
+  // A page clicking its own link is not a person clicking it.
+  messages.length = 0;
+  prevented = false;
+  event.isTrusted = false;
+  handlers.click(event);
+  event.altKey = true;
+  handlers.mousedown(event);
+  handlers.click(event);
+  assert.equal(prevented, false);
+  assert.equal(messages.length, 0);
 });
 
 test("a link bypass skips download takeover once, including redirects", async () => {
