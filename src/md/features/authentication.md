@@ -29,13 +29,14 @@ Three ways to prove identity. They are different promises, stored in different p
 
 ## Restart
 
-Saving a login or proxy **restarts** aria2 on the same port. netrc, cookies, and `--all-proxy` are launch-only. Header-only edits do not restart.
+Saving a login or proxy **restarts** aria2 on the same port. netrc, cookies, and the proxy are launch-only. Header-only edits do not restart.
 
 ## HTTP proxy
 
 - Host, port, optional login. Password in `proxy-passwd` (0600), not `settings.json`.
 - Covers HTTP/HTTPS/FTP. BitTorrent peers stay direct.
-- yt-dlp gets the same proxy for page probes.
+- aria2 gets the proxy login and the RPC secret in `aria2.conf` (0600), written at each start. aria2 reads only one such file, so Garia puts the user's own `aria2.conf` in it first.
+- yt-dlp gets the same proxy for page probes, in its environment.
 - No SOCKS / NTLM / Kerberos (aria2 does not speak them).
 
 ## Failures
