@@ -1537,16 +1537,21 @@ fn get_file_priorities(state: tauri::State<FilePrioritiesState>) -> file_priorit
 }
 
 #[tauri::command]
-fn save_file_priorities(
-    state: tauri::State<FilePrioritiesState>,
+async fn save_file_priorities(
+    app: tauri::AppHandle,
     priorities: file_priorities::PriorityMap,
 ) -> Result<(), String> {
-    file_priorities::write(&state.file, &priorities)?;
-    *state
-        .current
-        .lock()
-        .map_err(|_| "file priority store is in an unknown state".to_string())? = priorities;
-    Ok(())
+    off_main(move || {
+        let state = app.state::<FilePrioritiesState>();
+        let mut current = state
+            .current
+            .lock()
+            .map_err(|_| "file priority store is in an unknown state".to_string())?;
+        file_priorities::write(&state.file, &priorities)?;
+        *current = priorities;
+        Ok(())
+    })
+    .await
 }
 
 /// Add a site or change one. A `None` password is "leave the one that's
@@ -1827,13 +1832,32 @@ fn take_pending_torrents(state: tauri::State<TorrentQueue>) -> Vec<String> {
 /// add one (folder, seed rules, in-order); this is just the file, checked so
 /// a path that is not a torrent never becomes an RPC payload.
 #[tauri::command]
-fn read_torrent(path: String) -> Result<String, String> {
-    let path = PathBuf::from(&path);
-    if !catch::is_torrent(&path) {
+async fn read_torrent(path: String) -> Result<String, String> {
+    off_main(move || read_torrent_blocking(Path::new(&path))).await
+}
+
+/// Real ones are a few megabytes at most. Base64 makes this a third bigger,
+/// and it still has to fit in `RPC_MAX_REQUEST`.
+const MAX_TORRENT_BYTES: u64 = 20 * 1024 * 1024;
+
+/// aria2 takes 2 MB unless told otherwise, and drops the connection on more:
+/// a torrent of 1.5 MB is already too big for that.
+const RPC_MAX_REQUEST: &str = "32M";
+
+fn read_torrent_blocking(path: &Path) -> Result<String, String> {
+    use std::io::Read;
+    // A name is all `is_torrent` looks at, and opening a pipe with that name
+    // would wait for a writer that never comes.
+    if !catch::is_torrent(path) || path.exists() && !path.is_file() {
         return Err("that isn't a .torrent file".into());
     }
-    let bytes = fs::read(&path)
+    let mut bytes = Vec::new();
+    fs::File::open(path)
+        .and_then(|file| file.take(MAX_TORRENT_BYTES + 1).read_to_end(&mut bytes))
         .map_err(|e| format!("could not read {}: {e}", path.display()))?;
+    if bytes.len() as u64 > MAX_TORRENT_BYTES {
+        return Err("that file is too big to be a torrent".into());
+    }
     Ok(encode_base64(&bytes))
 }
 
@@ -1936,7 +1960,11 @@ fn open_settings_window(app: tauri::AppHandle) -> Result<(), String> {
 /// Folder Chromium / Firefox load as an unpacked extension. A release build
 /// ships it inside the bundle; `tauri dev` falls back to the copy next to the crate.
 #[tauri::command]
-fn browser_extension_dir(app: tauri::AppHandle) -> Result<String, String> {
+async fn browser_extension_dir(app: tauri::AppHandle) -> Result<String, String> {
+    off_main(move || browser_extension_dir_blocking(&app)).await
+}
+
+fn browser_extension_dir_blocking(app: &tauri::AppHandle) -> Result<String, String> {
     let mut candidates = Vec::new();
     if let Ok(resources) = app.path().resource_dir() {
         candidates.push(resources.join("garia"));
@@ -1948,11 +1976,14 @@ fn browser_extension_dir(app: tauri::AppHandle) -> Result<String, String> {
 
     for path in candidates {
         if path.join("manifest.json").is_file() {
-            let shown = path.canonicalize().unwrap_or(path);
-            // Reveal the folder itself — Load unpacked wants this
-            // directory, not its parent with the folder selected.
-            let _ = std::process::Command::new("xdg-open").arg(&shown).status();
-            return Ok(shown.display().to_string());
+            let shown = path.canonicalize().unwrap_or(path).display().to_string();
+            // Open the folder itself — Load unpacked wants this directory,
+            // not its parent with the folder selected. If it does not open,
+            // Settings still shows where it is.
+            if let Err(e) = open_with_system(app, shown.clone()) {
+                eprintln!("[garia] {e}");
+            }
+            return Ok(shown);
         }
     }
     Err("The browser extension is not in this build.".into())
@@ -3045,11 +3076,8 @@ fn sidecar_tools_blocking(
         .map(|(_, src, _)| src.to_string())
         .unwrap_or_default();
 
-    let ytdlp_cmd = resolve_ytdlp(&video);
-    let ytdlp_version = ytdlp_cmd
-        .as_deref()
-        .and_then(ytdlp_version)
-        .unwrap_or_default();
+    let (ytdlp_cmd, ytdlp_version) = resolve_ytdlp_versioned(&video).unzip();
+    let ytdlp_version = ytdlp_version.unwrap_or_default();
     let ytdlp_bundled = ytdlp_cmd.as_ref().map(|c| c.len() > 1).unwrap_or(false);
     let ytdlp_path = ytdlp_cmd
         .as_ref()
@@ -3644,6 +3672,7 @@ fn aria2_args(
     let mut args = vec![
         format!("--conf-path={}", conf_file.display()),
         "--enable-rpc".to_string(),
+        format!("--rpc-max-request-size={RPC_MAX_REQUEST}"),
         // The one line that decides whether this socket is the machine's or
         // the network's. aria2 offers no middle setting — there is no "listen
         // on this interface only" for the RPC port — so it is all or loopback.
@@ -5151,6 +5180,25 @@ mod tests {
 
     /// aria2 reads one configuration file. Garia's replaces the user's, so it
     /// has to carry it.
+    #[test]
+    fn a_torrent_is_read_only_if_it_could_be_one() {
+        let dir = std::env::temp_dir().join(format!("garia-torrent-{}", std::process::id()));
+        fs::create_dir_all(dir.join("folder.torrent")).unwrap();
+        let file = |name: &str, len: u64| {
+            let path = dir.join(name);
+            fs::File::create(&path).unwrap().set_len(len).unwrap();
+            path
+        };
+        assert!(read_torrent_blocking(&file("ok.torrent", MAX_TORRENT_BYTES)).is_ok());
+        assert!(read_torrent_blocking(&file("big.torrent", MAX_TORRENT_BYTES + 1)).is_err());
+        assert!(read_torrent_blocking(&file("other.txt", 1)).is_err());
+        assert!(read_torrent_blocking(&dir.join("folder.torrent")).is_err());
+        assert!(read_torrent_blocking(&dir.join("missing.torrent"))
+            .unwrap_err()
+            .contains("could not read"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn the_users_own_aria2_conf_still_counts() {
         let users = b"# mine\nuser-agent=x\nrpc-secret=old\nall-proxy-user=bob";
