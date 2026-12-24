@@ -14,6 +14,7 @@ Garia is a Linux download manager. It wraps [aria2](https://aria2.github.io/) in
 
 - Closing the window hides the UI. Quit stops aria2 and ends downloads.
 - Credentials (passwords, proxy password, remote RPC secret) never live in `settings.json`, and never on a command line, which every account on the machine can read.
+- The pages show names and titles from the internet. So the webview runs only bundled scripts, has only the permissions it uses, and may call only the aria2 methods in `WINDOW_METHODS` (`lib.rs`). A new method needs a line there; a test compares the two.
 - aria2 reads netrc, cookies, and proxy flags once at launch. Changing them restarts aria2 on the same port.
 - Merged video qualities are two aria2 downloads shown as one row; ffmpeg muxes with `-c copy` when both finish.
 - A seeding torrent stays `active` in aria2. Garia gives it its own status so it does not look stuck at 100%.
