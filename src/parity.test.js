@@ -1859,3 +1859,38 @@ test("folder actions never use the webview's openPath", () => {
   const lib = readFileSync(new URL("../src-tauri/src/lib.rs", import.meta.url), "utf8");
   assert.match(lib, /\n\s+open_folder,\n/);
 });
+
+test("text colors keep 4.5:1 on the surfaces they sit on, in both themes", () => {
+  const css = readFileSync(new URL("./styles.css", import.meta.url), "utf8");
+  const tokens = (block) => Object.fromEntries(
+    [...block.matchAll(/--([\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value.trim()]));
+  const [light, dark] = css.split("@media (prefers-color-scheme: dark) {");
+  const themes = { light: tokens(light), dark: { ...tokens(light), ...tokens(dark.split("\nhtml,")[0]) } };
+  const luminance = (hex) => {
+    const full = hex.length === 4 ? hex.replace(/[^#]/g, "$&$&") : hex;
+    const [r, g, b] = [1, 3, 5].map((i) => {
+      const v = parseInt(full.slice(i, i + 2), 16) / 255;
+      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  for (const [theme, all] of Object.entries(themes)) {
+    const color = (name) => {
+      const value = all[name];
+      const other = /^var\(--([\w-]+)\)$/.exec(value)?.[1];
+      return other ? color(other) : value;
+    };
+    for (const [text, surfaces] of [
+      ["on-accent", ["accent-fill", "accent-fill-hover", "danger", "danger-hover"]],
+      ["accent-text", ["bg", "sidebar-bg", "surface"]],
+      ["text", ["bg", "sidebar-bg", "surface"]],
+      ["muted", ["bg", "sidebar-bg", "surface"]],
+    ]) {
+      for (const surface of surfaces) {
+        const [a, b] = [color(text), color(surface)].map(luminance).sort((x, y) => y - x);
+        const ratio = (a + 0.05) / (b + 0.05);
+        assert.ok(ratio >= 4.5, `${theme}: --${text} on --${surface} is ${ratio.toFixed(2)}`);
+      }
+    }
+  }
+});
