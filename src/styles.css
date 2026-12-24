@@ -617,10 +617,6 @@ html.in-app .statusbar {
     min-width: 0;
 }
 
-#download-list {
-    list-style: none;
-}
-
 .col-head,
 .dl-section,
 .dl-item {
@@ -3246,7 +3242,7 @@ html.prefs.in-app .modal {
     align-items: baseline;
     gap: 0.45rem;
 }
-.detail-table-head h4 {
+.detail-table-head h3 {
     font-size: 0.66rem;
     font-weight: 600;
     text-transform: uppercase;

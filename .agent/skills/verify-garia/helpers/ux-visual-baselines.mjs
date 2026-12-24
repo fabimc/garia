@@ -121,7 +121,7 @@ async function openAdd(page) {
 
 async function openDetail(page) {
   await dismissOverlays(page);
-  const rows = page.locator("#download-list [role='option']:not(.hidden)");
+  const rows = page.locator("#download-list .dl-item:not(.hidden)");
   const count = await rows.count();
   if (!count) throw new Error("No download rows to open detail");
   // Prefer a known mock seed when present; otherwise first visible row.

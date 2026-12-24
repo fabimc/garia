@@ -473,13 +473,20 @@
                             role="status"
                             aria-live="polite"
                         ></p>
-                        <div class="dl-table">
+                        <!-- A grid, not a listbox: rows hold buttons and
+                             columns, and an option may hold neither. -->
+                        <div
+                            class="dl-table"
+                            role="grid"
+                            aria-label="Downloads"
+                            aria-multiselectable="true"
+                        >
                             <div
                                 id="col-head"
                                 class="col-head"
                                 role="row"
                             ></div>
-                            <ul id="download-list" role="listbox" aria-label="Downloads" aria-multiselectable="true"></ul>
+                            <div id="download-list" role="rowgroup"></div>
                         </div>
                         <div id="empty-state" class="empty-state hidden">
                             <svg
