@@ -20,25 +20,26 @@ This is **not** the behavioral `verify-garia` skill. It does not launch the UI.
 
 ## Tool and why
 
-**TLA+ / TLC** (model checker). The question is whether events can happen in a bad order across ticks and user actions — that is a model-checking question. Garia’s scheduler is Rust; there is no in-language model checker wired here. TLC runs on the pinned `tla2tools.jar` (Java): GitHub release **v1.8.0**, whose asset banners as `TLC2 Version 2026.11.06.222357 (rev: d8fb231)` — `scripts/run-tlc` checks the jar SHA-256 so download, pin, and evidence stay aligned. Prefer this over inventing more unit tests: the unit tests in `schedule.rs` cover discrete `decide` cases, not the interleavings with `open` vs `allowed` and sticky `held`.
+**TLA+ / TLC** (model checker). The question is whether events can happen in a bad order across ticks and user actions — that is a model-checking question. Garia’s scheduler is Rust; there is no in-language model checker wired here. TLC runs on the pinned `tla2tools.jar` (Java): GitHub release **v1.7.4**, whose asset banners as `TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)` (v1.8.0 is a rolling build and cannot be pinned) — `scripts/run-tlc` checks the jar SHA-256 so download, pin, and evidence stay aligned. Prefer this over inventing more unit tests: the unit tests in `schedule.rs` cover discrete `decide` cases, not the interleavings with `open` vs `allowed` and sticky `held`.
 
 ## Coverage record
 
 | Check | Code (open these) | Model |
 | --- | --- | --- |
 | `decide` / `allowed` | `src-tauri/src/schedule.rs` — `decide`, `allowed`, `Saved.held`, `Schedule.overridden`, `reconcile` | `model/ScheduleHold.tla` operators `Decide`, `Allowed`, vars `held` / `overridden` |
-| tick apply | `src-tauri/src/lib.rs` — `schedule_tick` (forcePause/unpause, hold/unhold, clear overrides when allowed) | `Tick` |
+| tick apply | `src-tauri/src/lib.rs` — `schedule_tick` (forcePause/unpause, hold/unhold, clear overrides when allowed; one tick at a time), `schedule::list_request` / `read_lists` (all three aria2 lists in one batch) | `Tick` |
 | Stop/Start Queue | `src-tauri/src/lib.rs` — `set_queue_stopped_blocking` | `CloseWindow` / `OpenWindow` (+ later `Tick`) |
 | per-download start | `src-tauri/src/lib.rs` — `set_download_start_blocking`, `hold_for_start` (holds after a successful `forcePause`, or after `tellStatus` confirms the row is already `paused`, as an add with a start time is) | `AssignFutureStart`, `StartBecomesDue` |
 | user pause/resume | Frontend/RPC pause & unpause (aria2 status only; does not edit `held`) | `UserPause`, `UserResume` |
 
-**Sync commit:** `61e5cb3b7830e09fdccd370c3b1fd1ce9396697a` (product files above last confirmed to match this model). Move this forward only after you confirm the model still describes those files at the new commit.
+**Sync commit:** `2d3d75e77024dac59fa362bdcc9527d7b38580ee` (product files above last confirmed to match this model). Move this forward only after you confirm the model still describes those files at the new commit.
 
 ## Bounds and assumptions
 
 - **One download (one gid).** Multi-gid races are out of scope.
 - Status is only `running` (aria2 `active`/`waiting`) or `paused`. Seeders are already excluded from `rows` in `schedule_tick`.
 - aria2 `forcePause` / `unpause` succeed when the tick chooses them (no RPC failure mid-tick). For `Release` on an already-running row, the tick unholds without requiring an unpause RPC (aria2 rejects unpause of active).
+- A tick sees every download: aria2 answers the batch from one moment, and a tick that cannot read all of it changes nothing. A gid added while a tick runs keeps its hold (`Saved::gone`).
 - No Quit, process death, or session reload mid-trace.
 - `OpenWindow` then `Tick` models Start Queue’s immediate tick and the daily-window boundary tick; Close/Open alone are also enabled so interleavings with user actions are explored.
 - State space is finite and small (~hundreds of distinct states); a run finishes in seconds.
