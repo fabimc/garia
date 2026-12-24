@@ -83,7 +83,11 @@ pub fn host_of(input: &str) -> String {
     } else {
         s.split(':').next().unwrap_or("")
     };
-    host.trim().trim_end_matches('.').to_ascii_lowercase()
+    let host = host.trim().trim_end_matches('.');
+    if host.contains(|c: char| c.is_whitespace() || c.is_control()) {
+        return String::new();
+    }
+    host.to_ascii_lowercase()
 }
 
 /// netrc is whitespace-separated with no quoting and no escapes, so a value
@@ -92,14 +96,22 @@ pub fn netrc_can_hold(value: &str) -> bool {
     !value.is_empty() && !value.chars().any(char::is_whitespace)
 }
 
-/// A header has to name something. Everything else about it is the server's
-/// business, not ours.
+/// Whether aria2 can sign in to this site from the netrc.
+fn fits_netrc(login: &Login) -> bool {
+    [&login.host, &login.username, &login.password].into_iter().all(|v| netrc_can_hold(v))
+}
+
+/// A header has to name something and stay on its own line. Everything else
+/// about it is the server's business, not ours.
 pub fn tidy_headers(headers: &[String]) -> Result<Vec<String>, String> {
     let mut out = Vec::new();
     for line in headers {
         let line = line.trim();
         if line.is_empty() {
             continue;
+        }
+        if line.contains(|c: char| c.is_control() && c != '\t') {
+            return Err("A header cannot have a line break or control character in it.".to_string());
         }
         match line.split_once(':') {
             Some((name, _)) if !name.trim().is_empty() => out.push(line.to_string()),
@@ -142,7 +154,7 @@ pub fn write_netrc(file: &Path, logins: &[Login]) -> io::Result<bool> {
     );
     let mut any = false;
     for login in logins {
-        if login.host.is_empty() || login.username.is_empty() || !netrc_can_hold(&login.password) {
+        if !fits_netrc(login) {
             continue;
         }
         text.push_str(&format!(
@@ -180,7 +192,7 @@ pub fn views(logins: &[Login]) -> Vec<LoginView> {
         .iter()
         .map(|login| {
             let has_password = !login.password.is_empty();
-            let via_header = has_password && !netrc_can_hold(&login.password);
+            let via_header = has_password && !fits_netrc(login);
             let extra_headers = if via_header {
                 vec![format!(
                     "Authorization: Basic {}",
@@ -254,6 +266,27 @@ mod tests {
         );
         assert!(tidy_headers(&["not a header".into()]).is_err());
         assert!(tidy_headers(&[": nothing".into()]).is_err());
+        assert!(tidy_headers(&["X-A: 1\r\nX-B: 2".into()]).is_err());
+    }
+
+    #[test]
+    fn a_name_with_a_space_in_it_is_not_a_host() {
+        assert_eq!(host_of("exa mple.com"), "");
+        assert_eq!(host_of("example.com\nmachine other.example"), "");
+    }
+
+    #[test]
+    fn a_user_name_netrc_cannot_hold_becomes_a_header() {
+        let logins = vec![Login {
+            host: "a.example".into(),
+            username: "alice smith".into(),
+            password: "hunter2".into(),
+            headers: vec![],
+        }];
+        assert!(views(&logins)[0].via_header);
+        let file = std::env::temp_dir().join(format!("garia-netrc-user-{}", std::process::id()));
+        assert!(!write_netrc(&file, &logins).unwrap());
+        assert!(!file.exists());
     }
 
     #[test]

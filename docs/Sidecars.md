@@ -8,9 +8,11 @@ Every download goes through `scripts/download-verified.sh`. It retries dropped c
 
 ## The bundled aria2
 
-`npm run sidecar` compiles aria2 from the upstream 1.37.0 release into `src-tauri/binaries/`, and Tauri copies it into the app bundle. The build links against system OpenSSL and zlib; the script checks that it does not depend on unexpected libraries.
+`npm run sidecar` compiles aria2 from the upstream 1.37.0 release source into `src-tauri/binaries/`, and Tauri copies it into the app bundle. The build links against system OpenSSL and zlib; the script checks that it does not depend on unexpected libraries.
 
 Trimming dependencies drops Metalink, SFTP, Firefox cookie import, and async DNS. Garia uses none of them. HTTP, HTTPS, FTP, and BitTorrent are supported.
+
+The script makes one change to the source: aria2 refuses to send an FTP command with a line break in it. Upstream 1.37.0 decodes `%0d%0a` in a path and sends it, so a link, or a page that redirects to one, could add its own command to a signed-in session. A system `aria2c` does not have this change.
 
 The sidecar script builds for the current host. At runtime the bundled binary wins, with a system `aria2c` on `PATH` as the fallback.
 

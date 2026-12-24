@@ -7,13 +7,20 @@ Three ways to prove identity. They are different promises, stored in different p
 - Stored in `logins.json` (0600); derived `netrc` for aria2.
 - Never passed as `http-passwd` on a download: that lands in the session file and is returned by `getOption` to anyone with the RPC token (measured on aria2 1.37).
 - Frontend never receives passwords — only `hasPassword` and headers for a host.
-- netrc has no quoting: passwords with whitespace become an `Authorization:` header instead, and the UI says which path was used.
+- netrc has no quoting: a user name or password with whitespace becomes an `Authorization:` header instead, and the UI says which path was used.
 - aria2 silently ignores a world-readable netrc.
 
 ## Headers
 
 - Literal download options. They do land in the session file (needed for resume).
 - Bearer tokens on disk are an honest cost; the dialog says so.
+- One line each. A header with a line break or control character is refused.
+
+## FTP is one command per line
+
+- A line break in an FTP address, user name or password is a second command. It would run on a session that may be signed in with a saved login.
+- aria2 1.37 decodes `%0d%0a` in a path and sends it (measured). So Garia refuses these addresses in the folder listing **and** before `aria2.addUri`.
+- aria2 follows a redirect to such an address by itself (measured). So the bundled aria2 is patched to refuse the command where it is sent. A system `aria2c` is not.
 
 ## Cookie jar
 

@@ -20,7 +20,10 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TRIPLE="${1:-$(rustc -vV | awk '/^host:/{print $2}')}"
 DEST="${ROOT}/src-tauri/binaries/aria2c-${TRIPLE}"
 
-if [ -x "${DEST}" ]; then
+# Text that only the patched binary holds, so an older build is not kept.
+PATCH_MARK="FTP command has a line break in it"
+
+if [ -x "${DEST}" ] && grep -qF "${PATCH_MARK}" "${DEST}"; then
   echo "aria2c sidecar already present: ${DEST#"${ROOT}/"}"
   exit 0
 fi
@@ -33,6 +36,29 @@ trap 'rm -rf "${WORK}"' EXIT
 SOURCE="$("${ROOT}/scripts/download-verified.sh" "${URL}" "${SHA256}" "${TARBALL}")"
 tar xf "${SOURCE}" -C "${WORK}"
 cd "${WORK}/aria2-${VERSION}"
+
+# aria2 decodes %0d%0a in an FTP path and sends it, so a link can carry a
+# second command (DELE, say) into a signed-in session. Garia checks the links
+# it adds, but aria2 follows redirects by itself. So every command is checked
+# here, where it is sent.
+FTP_SOURCE="src/FtpConnection.cc"
+sed -i \
+  -e 's/socketBuffer_\.pushStr(std::move(request));/socketBuffer_.pushStr(oneCommand(std::move(request)));/' \
+  -e "/^FtpConnection::FtpConnection(/i\\
+static std::string oneCommand(std::string request)\\
+{\\
+  if (request.find_first_of(std::string(\"\\\\r\\\\n\\\\0\", 3)) != request.size() - 2) {\\
+    throw DL_ABORT_EX(\"${PATCH_MARK}\");\\
+  }\\
+  return request;\\
+}\\
+" "${FTP_SOURCE}"
+if grep -qF 'pushStr(std::move(request))' "${FTP_SOURCE}" ||
+  [ "$(grep -cF 'pushStr(oneCommand(' "${FTP_SOURCE}")" -ne 13 ] ||
+  ! grep -qF "${PATCH_MARK}" "${FTP_SOURCE}"; then
+  echo "the FTP patch no longer fits this aria2" >&2
+  exit 1
+fi
 
 case "${TRIPLE}" in
   *-unknown-linux-gnu | *-unknown-linux-musl)

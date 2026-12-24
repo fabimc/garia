@@ -98,6 +98,9 @@ pub fn parse_ftp_url(input: &str) -> Result<FtpTarget, String> {
     if host.is_empty() {
         return Err("Which host?".to_string());
     }
+    if [&host, &path, &username, &password].into_iter().any(|s| breaks_a_line(s)) {
+        return Err(LINE_BREAK.to_string());
+    }
 
     Ok(FtpTarget {
         host,
@@ -106,6 +109,22 @@ pub fn parse_ftp_url(input: &str) -> Result<FtpTarget, String> {
         username,
         password,
     })
+}
+
+const LINE_BREAK: &str = "That FTP address has a line break in it.";
+
+/// FTP is one command per line, so a line break inside a value is a second
+/// command — sent on a session that may be signed in with a saved login.
+fn breaks_a_line(s: &str) -> bool {
+    s.contains(['\r', '\n', '\0'])
+}
+
+/// The same trick in a URL on its way to aria2, which decodes each folder
+/// name into its own `CWD` and does not look (measured on 1.37).
+pub fn smuggles_a_command(url: &str) -> bool {
+    let scheme = url.trim_start().split(':').next().unwrap_or("");
+    matches!(scheme.to_ascii_lowercase().as_str(), "ftp" | "ftps")
+        && breaks_a_line(&percent_decode(url.trim()))
 }
 
 fn split_host_port(s: &str) -> Result<(String, u16), String> {
@@ -297,6 +316,10 @@ impl Control {
     }
 
     fn command(&mut self, line: &str) -> Result<(u16, String), String> {
+        // A saved login gets here without passing through parse_ftp_url.
+        if breaks_a_line(line) {
+            return Err(LINE_BREAK.to_string());
+        }
         self.writer
             .write_all(format!("{line}\r\n").as_bytes())
             .and_then(|_| self.writer.flush())
@@ -474,9 +497,9 @@ fn parse_pasv_port(text: &str) -> Option<u16> {
     if nums.len() < 6 {
         return None;
     }
-    let hi: u16 = nums[4].trim().parse().ok()?;
-    let lo: u16 = nums[5].trim().parse().ok()?;
-    Some(hi * 256 + lo)
+    let hi: u8 = nums[4].trim().parse().ok()?;
+    let lo: u8 = nums[5].trim().parse().ok()?;
+    Some(u16::from_be_bytes([hi, lo]))
 }
 
 fn auth_error(code: u16, text: &str) -> String {
@@ -789,6 +812,38 @@ mod tests {
     fn pasv_port_is_the_only_number_we_trust() {
         assert_eq!(parse_pasv_port("227 Entering Passive Mode (10,0,0,1,19,136)."), Some(5000));
         assert_eq!(parse_epsv("229 Entering Extended Passive Mode (|||5000|)"), Some(5000));
+    }
+
+    #[test]
+    fn a_pasv_reply_that_is_not_bytes_is_not_a_port() {
+        assert_eq!(parse_pasv_port("227 (10,0,0,1,999,136)"), None);
+        assert_eq!(parse_pasv_port("227 (10,0,0,1,255,255)"), Some(65535));
+    }
+
+    #[test]
+    fn an_encoded_line_break_is_not_a_second_command() {
+        for url in [
+            "ftp://h/pub%0d%0aDELE%20victim/",
+            "ftp://h/pub%0Avictim",
+            "ftp://alice%0d%0aDELE%20x:p@h/",
+            "ftp://alice:p%0a@h/",
+        ] {
+            assert_eq!(parse_ftp_url(url).unwrap_err(), LINE_BREAK, "{url}");
+            assert!(smuggles_a_command(url), "{url}");
+        }
+        assert!(smuggles_a_command("FTPS://h/a%00b"));
+        assert!(!smuggles_a_command("ftp://h/50%25%20off/a.iso"));
+        // HTTP keeps the escape on the wire, so it is only a strange name.
+        assert!(!smuggles_a_command("https://h/a%0ab"));
+    }
+
+    #[test]
+    fn a_saved_login_cannot_carry_a_second_command_either() {
+        let (port, handle) = serve_fixture("");
+        let target = parse_ftp_url(&format!("ftp://127.0.0.1:{port}/")).unwrap();
+        let err = list_directory(&target, Some(("alice\r\nDELE x", "p"))).unwrap_err();
+        handle.join().ok();
+        assert_eq!(err, LINE_BREAK);
     }
 
     #[test]

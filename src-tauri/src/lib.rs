@@ -980,6 +980,9 @@ fn aria2_call(
     if method == "system.multicall" && batch_adds(&params) {
         return Err("add downloads one at a time, not in a batch".to_string());
     }
+    if method == "aria2.addUri" && adds_a_smuggled_command(&params) {
+        return Err("That FTP address has a line break in it.".to_string());
+    }
     let holding = matches!(method, "aria2.addUri" | "aria2.addTorrent")
         && !run_allowed(&settings);
     let params = if holding {
@@ -1007,6 +1010,17 @@ fn aria2_call(
         }
     }
     Ok(out)
+}
+
+fn adds_a_smuggled_command(params: &serde_json::Value) -> bool {
+    params
+        .get(0)
+        .and_then(|uris| uris.as_array())
+        .is_some_and(|uris| {
+            uris.iter()
+                .filter_map(|u| u.as_str())
+                .any(ftp::smuggles_a_command)
+        })
 }
 
 fn batch_adds(params: &serde_json::Value) -> bool {
@@ -3154,6 +3168,8 @@ fn video_probe_blocking(
         args.push("--cookies".to_string());
         args.push(cookie.to_string());
     }
+    // After `--` nothing is an option, whatever it starts with.
+    args.push("--".to_string());
     args.push(url);
 
     let no_proxy = current.proxy_no_proxy.clone();
@@ -4776,6 +4792,14 @@ mod tests {
         let magnet = "magnet:?xt=urn:btih:dd8255ecdc7ca55fb0bbf81323d87062db1f6d1c\n gid=aa\n";
         assert_eq!(strip_metadata_session(magnet), magnet);
         assert_eq!(strip_metadata_session(""), "");
+    }
+
+    #[test]
+    fn an_ftp_address_with_a_line_break_never_reaches_aria2() {
+        let add = |uri: &str| adds_a_smuggled_command(&serde_json::json!([[uri], {}]));
+        assert!(add("ftp://h/pub%0d%0aDELE%20victim/x.bin"));
+        assert!(!add("ftp://h/pub/x.bin"));
+        assert!(!adds_a_smuggled_command(&serde_json::json!([])));
     }
 
     #[test]
