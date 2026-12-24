@@ -1749,7 +1749,7 @@ const COLUMNS = [
   { id: "upspeed", label: "Upload speed", width: "7.2rem", numeric: true },
   { id: "ratio", label: "Ratio", width: "4.8rem", numeric: true },
   { id: "finished", label: "Finished at", width: "9.6rem", numeric: false },
-  { id: "saved", label: "Saved to", width: "11.2rem", numeric: false },
+  { id: "saved", label: "Saved to", width: "minmax(7rem, 11.2rem)", numeric: false },
   // A reveal, not an open: opener:default grants revealItemInDir, not
   // openPath on arbitrary files, so the button says what it does.
   { id: "open", label: "Show", width: "4.8rem", numeric: false },
@@ -1814,29 +1814,75 @@ let visibleCols = columnsByView[viewColumnKey("all")] || loadColumns();
 
 // When the list itself is narrow (a small window, or the inspector docked
 // beside it) the measurement columns go and Status carries the speed instead,
-// so Name keeps enough room to be read. The user's column choice is left
-// alone; only what is painted changes.
-const COMPACT_LIST_PX = 720;
-const COMPACT_HIDDEN = new Set([
-  "speed", "eta", "upspeed", "connections", "source", "category", "saved",
-  // Completed/Seeding extras overflow the Linux 660px tile with the icon rail.
-  "open", "ratio", "finished",
-]);
-let compactList = false;
+// so Name keeps enough room to be read; narrower still, Size goes too. The
+// user's column choice is left alone; only what is painted changes.
+const ROOMY = 0;
+const COMPACT = 1;
+const TIGHT = 2;
+let listDensity = ROOMY;
+let listWidth = Infinity;
+const COL_GAP_MIN = 8;
+const COL_GAP_MAX = 24;
 
 function columnChosen(id) {
   return visibleCols.includes(id);
 }
 
 function columnOn(id) {
-  if (compactList && COMPACT_HIDDEN.has(id)) return false;
+  if (listDensity === TIGHT || (listDensity === COMPACT && id !== "size")) return false;
   return columnChosen(id);
 }
 
-function setCompactList(next) {
-  if (next === compactList) return;
-  compactList = next;
-  applyViewColumns(true);
+function colTracks(ids, density, reasons) {
+  const roomy = density === ROOMY;
+  const tracks = ["22px", ["minmax(10rem, 1fr)", "minmax(8rem, 1fr)", "minmax(6rem, 1fr)"][density]];
+  if (density !== TIGHT && ids.includes("size")) tracks.push(roomy ? "7.4rem" : "6.4rem");
+  // Not roomy: Status also carries the speed, so it shares the spare width
+  // with Name instead of being pinned at 12rem and cutting "81% · 2…".
+  if (reasons) tracks.push(roomy ? "minmax(14rem, 1.5fr)" : "minmax(10.5rem, 1.5fr)");
+  else tracks.push(roomy ? "minmax(10.5rem, 12rem)" : "minmax(10.5rem, 0.9fr)");
+  if (roomy) {
+    for (const spec of COLUMNS) {
+      if (spec.id !== "size" && ids.includes(spec.id)) tracks.push(spec.width);
+    }
+  }
+  // The actions: three buttons, which is as many as a row has.
+  tracks.push("75.2px");
+  return tracks;
+}
+
+function narrowest(tracks, rem) {
+  return tracks.reduce((sum, track) => {
+    const [, size, unit] = /([\d.]+)(px|rem)/.exec(track);
+    return sum + size * (unit === "rem" ? rem : 1);
+  }, 0);
+}
+
+// The roomiest layout that fits. Columns the user added on top of a view's own
+// do not count: they scroll sideways, where counting them would answer "show
+// me one more" by hiding the rest.
+function densityFor(width, chosen, defaults, reasons, rem = 16) {
+  const fits = (ids, density) => {
+    const tracks = colTracks(ids, density, reasons);
+    return narrowest(tracks, rem) + COL_GAP_MIN * (tracks.length - 1) <= width;
+  };
+  if (fits(chosen, ROOMY) || fits(defaults, ROOMY)) return ROOMY;
+  return fits(chosen, COMPACT) ? COMPACT : TIGHT;
+}
+
+function rootFontPx() {
+  return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+}
+
+function currentDensity() {
+  const defaults = VIEW_COLUMN_DEFAULTS[viewColumnKey(activeFilter)];
+  return densityFor(listWidth, visibleCols, defaults, activeFilter === "error", rootFontPx());
+}
+
+function setListWidth(width) {
+  listWidth = width;
+  if (currentDensity() === listDensity) syncColLayout();
+  else applyViewColumns(true);
 }
 
 function formatFinishedAt(dl) {
@@ -1914,20 +1960,13 @@ function extraColSpecs() {
 function syncColLayout() {
   const table = document.querySelector(".dl-table");
   if (!table) return;
-  // Compact: Status also carries the speed, so it shares the spare width with
-  // Name instead of being pinned at 12rem and cutting "81% · 2…".
-  const statusTrack = activeFilter === "error"
-    ? (compactList ? "minmax(10.5rem, 1.5fr)" : "minmax(14rem, 1.5fr)")
-    : compactList ? "minmax(10.5rem, 0.9fr)"
-    : "minmax(10.5rem, 12rem)";
-  const tracks = ["22px", compactList ? "minmax(8rem, 1fr)" : "minmax(10rem, 1fr)"];
-  if (columnOn("size")) tracks.push(compactList ? "6.4rem" : "7.4rem");
-  tracks.push(statusTrack);
-  for (const spec of extraColSpecs()) tracks.push(spec.width);
-  // The actions: three buttons, which is as many as a row has.
-  tracks.push("calc(72px + 0.2rem)");
+  const tracks = colTracks(visibleCols, listDensity, activeFilter === "error");
+  const spare = (listWidth - narrowest(tracks, rootFontPx())) / (tracks.length - 1);
+  const most = listDensity === ROOMY ? COL_GAP_MAX : COL_GAP_MIN;
+  const gap = Math.max(COL_GAP_MIN, Math.min(most, Math.floor(spare)));
   table.style.setProperty("--cols", tracks.join(" "));
-  table.classList.toggle("is-compact", compactList);
+  table.style.setProperty("--col-gap", `${gap}px`);
+  table.classList.toggle("is-compact", listDensity !== ROOMY);
 }
 
 function paintColLabels(host) {
@@ -2046,6 +2085,7 @@ function setColumns(next) {
   columnsByView = { ...columnsByView, [key]: [...visibleCols] };
   try { localStorage.setItem(COLUMNS_KEY, JSON.stringify(visibleCols)); } catch {}
   try { localStorage.setItem(COLUMNS_BY_VIEW_KEY, JSON.stringify(columnsByView)); } catch {}
+  listDensity = currentDensity();
   renderColHead();
   for (const [gid, dl] of snapshot) {
     const li = rowEl(gid);
@@ -2062,9 +2102,14 @@ function applyViewColumns(force = false) {
     || VIEW_COLUMN_DEFAULTS[key]
     || DEFAULT_COLUMNS;
   const clean = sanitizeColumns(next);
-  if (!force && clean.length === visibleCols.length && clean.every((id, i) => id === visibleCols[i])) return;
+  const same = clean.length === visibleCols.length && clean.every((id, i) => id === visibleCols[i]);
   visibleCols = clean;
+  const density = currentDensity();
+  const repaint = force || !same || density !== listDensity;
+  listDensity = density;
+  // Always: the header says Reason instead of Status in Failed.
   renderColHead();
+  if (!repaint) return;
   for (const [gid, dl] of snapshot) {
     const li = rowEl(gid);
     if (li) updateItemEl(li, dl);
@@ -2283,7 +2328,9 @@ function updateItemEl(li, dl) {
   else if (dl.status === "merging") statusText = "Merging";
   // Speed has its own column; say it here only when that column is off.
   else if (dl.status === "active" && isIndeterminate) {
-    statusText = speed && !columnOn("speed") ? `Downloading · ${speed}` : "Downloading";
+    statusText = "Downloading";
+    // Not roomy: the moving bar says the word, and the word would cut the speed.
+    if (speed && !columnOn("speed")) statusText = listDensity === ROOMY ? `Downloading · ${speed}` : speed;
   } else if (dl.status === "active" && showBar) {
     statusText = speed && !columnOn("speed") ? `${pct}% · ${speed}` : `${pct}%`;
   }
@@ -7292,12 +7339,14 @@ window.addEventListener("DOMContentLoaded", async () => {
   renderColumnsMenu();
   applyViewColumns(true);
   syncViewMenu();
-  const listPane = document.querySelector(".content-main");
-  if (listPane && typeof ResizeObserver === "function") {
+  // The list, not its scroll box: that one has the padding and may have a
+  // scrollbar.
+  const list = document.getElementById("download-list");
+  if (list && typeof ResizeObserver === "function") {
     new ResizeObserver((entries) => {
       const width = entries[0]?.contentRect?.width || 0;
-      if (width > 0) setCompactList(width < COMPACT_LIST_PX);
-    }).observe(listPane);
+      if (width > 0) setListWidth(width);
+    }).observe(list);
   }
 
   // Native menu owns these in the app. The browser mock has no menu, so the
