@@ -7,8 +7,6 @@
 //! killed keeps every row it had already seen.
 
 use std::collections::HashSet;
-use std::fs;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -155,14 +153,7 @@ fn project(entry: &Value, keys: Option<&Value>) -> Value {
 }
 
 fn read(path: &Path) -> Vec<Value> {
-    let Ok(raw) = fs::read_to_string(path) else {
-        return Vec::new();
-    };
-    let Ok(root) = serde_json::from_str::<Value>(&raw) else {
-        eprintln!(
-            "[garia] {} is not readable JSON; starting a new history",
-            path.display()
-        );
+    let Some(root) = crate::private_file::read_json::<Value>(path) else {
         return Vec::new();
     };
     let mut seen = HashSet::new();
@@ -179,31 +170,10 @@ fn read(path: &Path) -> Vec<Value> {
         .unwrap_or_default()
 }
 
-/// A new file renamed over the old one, flushed first: a kill in the middle of
-/// a write leaves the last good history, never half of one.
 fn write(path: &Path, entries: &[Value]) -> Result<(), String> {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    }
     let data = serde_json::to_vec(&serde_json::json!({ "entries": entries }))
         .map_err(|e| e.to_string())?;
-    let tmp = path.with_extension("json.tmp");
-    let mut options = fs::OpenOptions::new();
-    options.write(true).create(true).truncate(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
-    }
-    let mut file = options.open(&tmp).map_err(|e| e.to_string())?;
-    file.write_all(&data).map_err(|e| e.to_string())?;
-    file.sync_all().map_err(|e| e.to_string())?;
-    drop(file);
-    fs::rename(&tmp, path).map_err(|e| e.to_string())?;
-    if let Some(dir) = path.parent().and_then(|p| fs::File::open(p).ok()) {
-        let _ = dir.sync_all();
-    }
-    Ok(())
+    crate::private_file::write(path, data).map_err(|e| e.to_string())
 }
 
 impl History {
@@ -348,6 +318,7 @@ impl History {
 mod tests {
     use super::*;
     use serde_json::json;
+    use std::fs;
 
     fn temp_file(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("garia-history-{}-{name}", std::process::id()));

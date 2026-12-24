@@ -569,9 +569,8 @@ fn write_proxy_passwd(path: &Path, password: &str) -> Result<(), String> {
         let _ = fs::remove_file(path);
         return Ok(());
     }
-    fs::write(path, password).map_err(|e| format!("could not write {}: {e}", path.display()))?;
-    restrict(path);
-    Ok(())
+    private_file::write(path, password)
+        .map_err(|e| format!("could not write {}: {e}", path.display()))
 }
 
 /// A mode's number, kept usable: zero means the file never carried one, and
@@ -588,6 +587,25 @@ fn clamp_limit(bytes: u64, fallback: u64) -> u64 {
 struct SettingsState {
     file: PathBuf,
     current: Mutex<Settings>,
+}
+
+impl SettingsState {
+    /// Disk first, then memory, under one lock: two changes at once cannot
+    /// leave the file with one and the app with the other.
+    fn store(&self, change: impl FnOnce(&mut Settings)) -> Result<Settings, String> {
+        let mut guard = self
+            .current
+            .lock()
+            .map_err(|_| "could not read settings".to_string())?;
+        let mut next = guard.clone();
+        change(&mut next);
+        let json = serde_json::to_string_pretty(&next.for_disk())
+            .map_err(|e| format!("could not encode the settings: {e}"))?;
+        private_file::write(&self.file, json)
+            .map_err(|e| format!("could not write {}: {e}", self.file.display()))?;
+        *guard = next.clone();
+        Ok(next)
+    }
 }
 
 /// garia's own credential store, and the netrc derived from it. Two files
@@ -740,11 +758,9 @@ fn category_host(input: &str) -> String {
     host.trim().trim_end_matches('.').to_ascii_lowercase()
 }
 
-/// A missing or unreadable file is not an error — it is a first launch.
+/// A missing file is not an error — it is a first launch.
 fn read_settings(file: &Path) -> Settings {
-    fs::read_to_string(file)
-        .ok()
-        .and_then(|text| serde_json::from_str::<Settings>(&text).ok())
+    private_file::read_json::<Settings>(file)
         .unwrap_or_default()
         .normalised()
 }
@@ -782,20 +798,10 @@ fn remote_secret(path: &Path) -> String {
     }
 
     let secret = random_secret();
-    if let Err(e) = fs::write(path, &secret) {
+    if let Err(e) = private_file::write(path, &secret) {
         eprintln!("[garia] Could not write {}: {e}", path.display());
     }
-    restrict(path);
     secret
-}
-
-/// 0600, the way the logins file is. A token that anyone with an account on
-/// the machine can read is a token, not a secret.
-fn restrict(path: &Path) {
-    use std::os::unix::fs::PermissionsExt;
-    if let Err(e) = fs::set_permissions(path, fs::Permissions::from_mode(0o600)) {
-        eprintln!("[garia] Could not restrict {}: {e}", path.display());
-    }
 }
 
 /// The address a phone on the same network would use. Asking the routing
@@ -1353,18 +1359,8 @@ fn set_queue_stopped_blocking(
     schedule: tauri::State<schedule::Schedule>,
     stopped: bool,
 ) -> Result<schedule::ScheduleState, String> {
-    let next = {
-        let Ok(mut guard) = settings.current.lock() else {
-            return Err("could not read settings".into());
-        };
-        guard.queue_stopped = stopped;
-        guard.clone()
-    };
-    let json = serde_json::to_string_pretty(&next)
-        .map_err(|e| format!("could not encode the settings: {e}"))?;
-    fs::write(&settings.file, json)
-        .map_err(|e| format!("could not write {}: {e}", settings.file.display()))?;
-    let _ = app.emit("settings-changed", &next);
+    let next = settings.store(|s| s.queue_stopped = stopped)?;
+    let _ = app.emit("settings-changed", &next.for_frontend());
     schedule_tick(&app);
     Ok(schedule_state(settings, schedule))
 }
@@ -1471,10 +1467,7 @@ fn save_settings_blocking(
         return Err(format!("{} is not a folder", settings.download_dir));
     }
 
-    let json = serde_json::to_string_pretty(&settings.for_disk())
-        .map_err(|e| format!("could not encode the settings: {e}"))?;
-    fs::write(&state.file, json)
-        .map_err(|e| format!("could not write {}: {e}", state.file.display()))?;
+    state.store(|s| *s = settings.clone())?;
 
     // Best-effort: the file on disk is the source of truth, and an aria2 that
     // cannot be reached is already saying so in the status bar. The seeding
@@ -1491,10 +1484,6 @@ fn save_settings_blocking(
         }]),
     ) {
         eprintln!("[garia] Settings saved, but aria2 did not take them now: {e}");
-    }
-
-    if let Ok(mut guard) = state.current.lock() {
-        *guard = settings.clone();
     }
 
     // Turning remote control on or off replaces the token as well as the
@@ -3911,7 +3900,7 @@ fn sanitize_session_file(path: &Path) {
     if next == text {
         return;
     }
-    if let Err(e) = fs::write(path, next) {
+    if let Err(e) = private_file::write(path, next) {
         eprintln!("[garia] Could not update {}: {e}", path.display());
     }
 }
@@ -4130,7 +4119,7 @@ fn pick_available_port(preferred: u16, tries: u32) -> u16 {
 fn session_path(dir: &Path) -> PathBuf {
     let path = dir.join("session.txt");
     if !path.exists() {
-        if let Err(e) = fs::write(&path, "") {
+        if let Err(e) = private_file::write(&path, "") {
             eprintln!("[garia] Could not create {}: {e}", path.display());
         }
     }
@@ -4238,7 +4227,7 @@ pub fn run() {
                 .path()
                 .app_data_dir()
                 .unwrap_or_else(|_| std::env::temp_dir().join("garia"));
-            if let Err(e) = fs::create_dir_all(&dir) {
+            if let Err(e) = private_file::close_dir(&dir) {
                 eprintln!("[garia] Could not create {}: {e}", dir.display());
             }
 
@@ -5307,6 +5296,29 @@ mod tests {
         // A finder pattern sits in each of three corners, so the top-left
         // module is dark in every QR ever made.
         assert!(modules[0]);
+    }
+
+    #[test]
+    fn stored_settings_match_the_ones_in_force_and_hold_no_password() {
+        let dir = std::env::temp_dir().join(format!("garia-store-{}", std::process::id()));
+        let mut current = settings_from(r#"{"downloadDir":"/tmp"}"#);
+        current.proxy_password = "s3cret".into();
+        let state = SettingsState {
+            file: dir.join("settings.json"),
+            current: Mutex::new(current),
+        };
+        let next = state.store(|s| s.queue_stopped = true).unwrap();
+        assert_eq!(next.proxy_password, "s3cret");
+        assert!(next.for_frontend().has_proxy_password);
+        assert!(!fs::read_to_string(&state.file).unwrap().contains("s3cret"));
+        assert!(read_settings(&state.file).queue_stopped);
+
+        // A disk that refuses the change is not a change.
+        fs::remove_file(&state.file).unwrap();
+        fs::create_dir_all(state.file.join("in-the-way")).unwrap();
+        assert!(state.store(|s| s.queue_stopped = false).is_err());
+        assert!(state.current.lock().unwrap().queue_stopped);
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     /// Both credentials aria2 will only take at launch. The netrc is named

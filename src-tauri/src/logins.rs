@@ -121,12 +121,10 @@ pub fn tidy_headers(headers: &[String]) -> Result<Vec<String>, String> {
     Ok(out)
 }
 
-/// A missing or unreadable file is a machine with no logins on it, which is
-/// every machine until someone adds one.
+/// A missing file is a machine with no logins on it, which is every machine
+/// until someone adds one.
 pub fn read(file: &Path) -> Vec<Login> {
-    fs::read_to_string(file)
-        .ok()
-        .and_then(|text| serde_json::from_str::<Vec<Login>>(&text).ok())
+    crate::private_file::read_json::<Vec<Login>>(file)
         .unwrap_or_default()
         .into_iter()
         .filter(|l| !l.host.is_empty())
@@ -138,8 +136,7 @@ pub fn read(file: &Path) -> Vec<Login> {
 pub fn write(file: &Path, logins: &[Login]) -> io::Result<()> {
     let json = serde_json::to_string_pretty(logins)
         .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
-    fs::write(file, json)?;
-    owner_only(file)
+    crate::private_file::write(file, json)
 }
 
 /// The netrc aria2 reads, rebuilt from the store every time it changes.
@@ -173,16 +170,11 @@ pub fn write_netrc(file: &Path, logins: &[Login]) -> io::Result<bool> {
         return Ok(false);
     }
 
-    fs::write(file, text)?;
-    // aria2 ignores a netrc that anyone but its owner can read — silently, with
-    // no auth header on the wire at all. Measured, not assumed.
-    owner_only(file)?;
+    // Owner-only for aria2 as well: it ignores a netrc that anyone else can
+    // read — silently, with no auth header on the wire at all. Measured, not
+    // assumed.
+    crate::private_file::write(file, text)?;
     Ok(true)
-}
-
-fn owner_only(file: &Path) -> io::Result<()> {
-    use std::os::unix::fs::PermissionsExt;
-    fs::set_permissions(file, fs::Permissions::from_mode(0o600))
 }
 
 /// What the frontend gets: every site, no password, and the headers garia will

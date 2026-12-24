@@ -3,40 +3,23 @@
 //! the user's intent.
 
 use std::collections::HashMap;
-use std::fs;
 use std::path::Path;
 
 pub type PriorityMap = HashMap<String, HashMap<String, String>>;
 
 pub fn read(path: &Path) -> PriorityMap {
-    let raw = match fs::read_to_string(path) {
-        Ok(s) => s,
-        Err(_) => return PriorityMap::new(),
-    };
-    serde_json::from_str(&raw).unwrap_or_else(|_| PriorityMap::new())
+    crate::private_file::read_json(path).unwrap_or_default()
 }
 
 pub fn write(path: &Path, map: &PriorityMap) -> Result<(), String> {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    }
     let data = serde_json::to_string_pretty(map).map_err(|e| e.to_string())?;
-    fs::write(path, data).map_err(|e| e.to_string())?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        if let Ok(meta) = fs::metadata(path) {
-            let mut perms = meta.permissions();
-            perms.set_mode(0o600);
-            let _ = fs::set_permissions(path, perms);
-        }
-    }
-    Ok(())
+    crate::private_file::write(path, data).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     #[test]
     fn round_trip() {
