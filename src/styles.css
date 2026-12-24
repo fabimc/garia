@@ -602,28 +602,34 @@ html.in-app .statusbar {
 }
 
 /* ── Download rows ───────────────────────────────────────────────────── */
-/* One grid for the header, the group titles, and every row. Tracks are set
-   in JS from the visible columns so Name / Size / Status stay lined up. */
+/* The header, the group titles, and every row are each a grid with the same
+   tracks, set in JS from the visible columns. No track may size itself by its
+   content: that is what keeps Name / Size / Status lined up without subgrid,
+   which a row that is skipped while off screen cannot have. */
 .dl-table {
-    display: grid;
-    grid-template-columns: 22px minmax(10rem, 1fr) 7.4rem minmax(10.5rem, 12rem) 6.4rem 5.8rem max-content;
-    column-gap: 1.5rem;
+    --cols: 22px minmax(10rem, 1fr) 7.4rem minmax(10.5rem, 12rem) 6.4rem 5.8rem calc(72px + 0.2rem);
+    --col-gap: 1.5rem;
     padding: 0 1rem 0.75rem;
     min-width: 0;
 }
 
 #download-list {
     list-style: none;
-    display: contents;
 }
 
 .col-head,
 .dl-section,
 .dl-item {
     display: grid;
-    grid-template-columns: subgrid;
-    grid-column: 1 / -1;
+    grid-template-columns: var(--cols);
+    column-gap: var(--col-gap);
     align-items: center;
+}
+/* Thousands of finished rows cost nothing to draw while they are scrolled
+   away. */
+.dl-item {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 36px;
 }
 
 /* Group titles sit above their rows; the column labels live once, at the top. */
@@ -1018,7 +1024,7 @@ html.in-app .statusbar {
     flex-basis: 48px;
 }
 .dl-table.is-compact {
-    column-gap: 0.5rem;
+    --col-gap: 0.5rem;
 }
 
 /* Full width and slid into place, rather than sized: a width is a layout on
@@ -2824,7 +2830,6 @@ html.in-app .prefs-main {
         padding: 0.28rem 0.55rem;
     }
     .dl-table {
-        grid-template-columns: minmax(0, 1fr);
         padding-inline: 0.6rem;
     }
     .dl-item,

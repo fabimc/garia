@@ -1924,8 +1924,9 @@ function syncColLayout() {
   if (columnOn("size")) tracks.push(compactList ? "6.4rem" : "7.4rem");
   tracks.push(statusTrack);
   for (const spec of extraColSpecs()) tracks.push(spec.width);
-  tracks.push("max-content");
-  table.style.gridTemplateColumns = tracks.join(" ");
+  // The actions: three buttons, which is as many as a row has.
+  tracks.push("calc(72px + 0.2rem)");
+  table.style.setProperty("--cols", tracks.join(" "));
   table.classList.toggle("is-compact", compactList);
 }
 
@@ -1976,6 +1977,21 @@ function renderColHead() {
   syncColLayout();
 }
 
+// Writing a value an element already has is not free in WebKit. Every row comes
+// through here every second, and 3000 finished ones took 77% of a core with
+// plain writes, 16% with these.
+function setText(el, text) {
+  if (el.textContent !== text) el.textContent = text;
+}
+
+function setTitle(el, title) {
+  if (el.title !== title) el.title = title;
+}
+
+function setData(el, key, value) {
+  if (el.dataset[key] !== value) el.dataset[key] = value;
+}
+
 function fillCols(li, dl) {
   const box = li.querySelector(".dl-cols");
   if (!box) return;
@@ -2009,18 +2025,18 @@ function fillCols(li, dl) {
         cell.textContent = "";
         cell.appendChild(btn);
       }
-      btn.dataset.gid = dl.gid;
-      btn.dataset.path = path || "";
-      btn.disabled = !path;
+      setData(btn, "gid", dl.gid);
+      setData(btn, "path", path || "");
+      if (btn.disabled !== !path) btn.disabled = !path;
       cell.classList.toggle("is-empty", !path);
-      cell.title = path || "";
+      setTitle(cell, path || "");
       continue;
     }
     const value = columnValue(spec.id, dl);
     const text = value || "—";
-    if (cell.textContent !== text) cell.textContent = text;
+    setText(cell, text);
     cell.classList.toggle("is-empty", !value);
-    cell.title = value || "";
+    setTitle(cell, value || "");
   }
 }
 
@@ -2163,11 +2179,11 @@ function updateItemEl(li, dl) {
       li.dataset.package !== packageId) {
     filterDirty = true;
   }
-  li.dataset.status = dl.status;
-  li.dataset.name = name;
-  li.dataset.category = category;
-  li.dataset.torrent = torrent;
-  li.dataset.package = packageId;
+  setData(li, "status", dl.status);
+  setData(li, "name", name);
+  setData(li, "category", category);
+  setData(li, "torrent", torrent);
+  setData(li, "package", packageId);
   const iconEl = li.querySelector(".dl-icon");
   const icon = rowIcon(dl);
   if (iconEl.dataset.kind !== icon.kind) {
@@ -2177,7 +2193,7 @@ function updateItemEl(li, dl) {
 
   const nameEl = li.querySelector(".dl-name");
   applyDisplayName(nameEl, name);
-  if (nameEl.title !== name) nameEl.title = name;
+  setTitle(nameEl, name);
 
   // A capped row is slower than the line on purpose, and the row is where that
   // has to be said — the alternative is a download that looks stuck.
@@ -2186,8 +2202,8 @@ function updateItemEl(li, dl) {
     const summary = prioritySummary(priorityFiles(dl));
     priEl.classList.toggle("hidden", !summary);
     if (summary) {
-      if (priEl.textContent !== summary.label) priEl.textContent = summary.label;
-      priEl.title = summary.title;
+      setText(priEl, summary.label);
+      setTitle(priEl, summary.title);
     }
   } else if (priEl) {
     priEl.classList.add("hidden");
@@ -2211,18 +2227,17 @@ function updateItemEl(li, dl) {
   const verified = Boolean(checked) && dl.status === "complete";
   verifiedEl.classList.toggle("hidden", !verified && !verifying);
   verifiedEl.classList.toggle("is-checking", verifying);
-  verifiedEl.textContent = verifying ? "Checking" : "Verified";
+  setText(verifiedEl, verifying ? "Checking" : "Verified");
   if (checked) {
-    verifiedEl.title = verified
+    setTitle(verifiedEl, verified
       ? `${checked.label} matched: ${checked.digest}`
-      : `Checking ${checked.label} as the bytes arrive: ${checked.digest}`;
+      : `Checking ${checked.label} as the bytes arrive: ${checked.digest}`);
   }
 
   const sizeEl = li.querySelector(".dl-size");
   const sizeVal = columnValue("size", dl);
   sizeEl.classList.toggle("hidden", !columnOn("size"));
-  const sizeText = sizeVal || "—";
-  if (sizeEl.textContent !== sizeText) sizeEl.textContent = sizeText;
+  setText(sizeEl, sizeVal || "—");
   sizeEl.classList.toggle("is-empty", !sizeVal);
 
   const held = dl.status === "paused" ? heldNote(dl.gid) : "";
@@ -2233,7 +2248,8 @@ function updateItemEl(li, dl) {
   const fill = li.querySelector(".dl-bar-fill");
   track.classList.toggle("hidden", !showBar && !isIndeterminate);
   fill.classList.toggle("indeterminate", isIndeterminate);
-  fill.style.transform = isIndeterminate ? "" : `translateX(${pct - 100}%)`;
+  const slide = isIndeterminate ? "" : `translateX(${pct - 100}%)`;
+  if (fill.style.transform !== slide) fill.style.transform = slide;
 
   const queueIsStopped = schedule.queueStopped === true || settings.queueStopped === true;
   const startHeld = Boolean(startAt(dl.gid));
@@ -2286,29 +2302,29 @@ function updateItemEl(li, dl) {
   });
   const scanEl = li.querySelector(".dl-scan");
   scanEl.classList.toggle("hidden", !scan.label);
-  if (scanEl.dataset.scan !== scan.key) scanEl.dataset.scan = scan.key;
-  if (scan.label && scanEl.textContent !== scan.label) scanEl.textContent = scan.label;
+  setData(scanEl, "scan", scan.key);
+  if (scan.label) setText(scanEl, scan.label);
 
   const pkgEl = li.querySelector(".dl-package");
   if (pkgEl) {
     const pkgName = pkg?.name || "";
     pkgEl.classList.toggle("hidden", !pkgName);
-    if (pkgName && pkgEl.textContent !== pkgName) pkgEl.textContent = pkgName;
-    pkgEl.title = pkgName ? `Package: ${pkgName}` : "";
+    if (pkgName) setText(pkgEl, pkgName);
+    setTitle(pkgEl, pkgName ? `Package: ${pkgName}` : "");
   }
 
   const tags = tagsOfGid(downloadTags, dl.gid);
   const tagsLabel = tagSummary(tags);
-  li.dataset.tags = tags.join(",");
+  setData(li, "tags", tags.join(","));
   const tagsEl = li.querySelector(".dl-tags");
   if (tagsEl) {
     tagsEl.classList.toggle("hidden", !tagsLabel);
-    if (tagsLabel && tagsEl.textContent !== tagsLabel) tagsEl.textContent = tagsLabel;
-    tagsEl.title = tags.length ? `Tags: ${tags.join(", ")}` : "";
+    if (tagsLabel) setText(tagsEl, tagsLabel);
+    setTitle(tagsEl, tags.length ? `Tags: ${tags.join(", ")}` : "");
   }
 
   const statusEl = li.querySelector(".dl-status-text");
-  if (statusEl.textContent !== statusText) statusEl.textContent = statusText;
+  setText(statusEl, statusText);
   const failKind = dl.status === "error"
     ? failureKind({
       errorCode: dl.errorCode,
@@ -2346,10 +2362,10 @@ function updateItemEl(li, dl) {
     : "";
   const persistTip = held ? heldPersistTip(dl.gid) : "";
   // waitReason already carries the recovery next step for tagged failures.
-  statusEl.title = [waitReason, persistTip, reason, seedTip, stallTip, slowTip, resumeTip]
+  setTitle(statusEl, [waitReason, persistTip, reason, seedTip, stallTip, slowTip, resumeTip]
     .filter(Boolean)
     .filter((text, i, all) => all.indexOf(text) === i)
-    .join(" ");
+    .join(" "));
 
   fillCols(li, dl);
 
@@ -2373,9 +2389,9 @@ function updateItemEl(li, dl) {
   }
   // Path can change between ticks even when the action set doesn't
   const reveal = li.querySelector('[data-action="reveal"]');
-  if (reveal) reveal.dataset.path = dl.files?.[0]?.path || "";
+  if (reveal) setData(reveal, "path", dl.files?.[0]?.path || "");
   const reprobe = li.querySelector('[data-action="reprobe"]');
-  if (reprobe) reprobe.dataset.url = dl.job?.webpageUrl || "";
+  if (reprobe) setData(reprobe, "url", dl.job?.webpageUrl || "");
 }
 
 // ── Section headers ──────────────────────────────────────────────────────
@@ -2584,8 +2600,10 @@ let filterDirty = true;
 let filterGeneration = 0;
 let filterPending = false;
 const LARGE_LIST_THRESHOLD = 64;
-const FILTER_BATCH_SIZE = 16;
-const RENDER_BATCH_SIZE = 8;
+// A pass over a long list gives the window a frame after this much work. By
+// time and not by row: a frame lasts as long after 8 rows as after 200, and
+// 3000 rows at 8 a frame made one refresh take 12 seconds.
+const SLICE_MS = 24;
 let onFilterApplied = () => {};
 let listHost = null;
 let afterPoll = () => {};
@@ -2601,6 +2619,14 @@ function applyFilter(listEl) {
     .catch((err) => console.error(err))
     .finally(() => { filterInFlight = null; });
   return filterInFlight;
+}
+
+function timeSlice() {
+  let end = performance.now() + SLICE_MS;
+  return {
+    spent: () => performance.now() >= end,
+    renew: () => { end = performance.now() + SLICE_MS; },
+  };
 }
 
 async function applyFilterAsync(listEl, { waitForPoll = true } = {}) {
@@ -2628,7 +2654,7 @@ async function applyFilterAsync(listEl, { waitForPoll = true } = {}) {
 
   let lastShown = null;   // last visible row of the section being walked
   const children = [...listEl.children];
-  let processed = 0;
+  const slice = timeSlice();
 
   const closeSection = () => {
     if (header) {
@@ -2664,10 +2690,9 @@ async function applyFilterAsync(listEl, { waitForPoll = true } = {}) {
       if (match) { visible++; inSection++; lastShown = el; }
     }
 
-    processed++;
-    if (children.length > LARGE_LIST_THRESHOLD &&
-        processed % FILTER_BATCH_SIZE === 0 && processed < children.length) {
+    if (children.length > LARGE_LIST_THRESHOLD && slice.spent()) {
       await yieldToPaint();
+      slice.renew();
       if (generation !== filterGeneration) return;
       if (document.hidden) {
         filterDirty = true;
@@ -5023,8 +5048,9 @@ async function poll(listEl) {
     // came back capped from the session file has to be able to say so, and a
     // row that finished has to know whether its hash was checked.
     learnOptions(raw);
+    const present = new Set(raw.map((dl) => dl.gid));
     for (const gid of optionsAsked) {
-      if (raw.some((d) => d.gid === gid)) continue;
+      if (present.has(gid)) continue;
       optionsAsked.delete(gid);
       rowLimits.delete(gid);
       rowChecksums.delete(gid);
@@ -5049,7 +5075,7 @@ async function poll(listEl) {
     const tally = { all: all.length, torrents: 0, active: 0, seeding: 0, waiting: 0, paused: 0, complete: 0, error: 0, speed: 0, upspeed: 0 };
     for (const cat of activeCategories()) tally[cat.id] = 0;
     const seen = new Set();
-    let renderedRows = 0;
+    const slice = timeSlice();
     // Serialize with applyFilterAsync: cancel any in-flight filter, then hold
     // the lock through create/update/reorder and the trailing filter pass.
     pollDomLock = new Promise((resolve) => { releasePollDom = resolve; });
@@ -5096,11 +5122,9 @@ async function poll(listEl) {
           listEl.appendChild(li);
         }
         updateItemEl(li, dl);
-        renderedRows++;
-        if (!pollQueued &&
-            all.length > LARGE_LIST_THRESHOLD &&
-            renderedRows % RENDER_BATCH_SIZE === 0 && renderedRows < all.length) {
+        if (!pollQueued && all.length > LARGE_LIST_THRESHOLD && slice.spent()) {
           await yieldToPaint();
+          slice.renew();
         }
       }
     }
