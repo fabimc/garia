@@ -41,7 +41,7 @@ jobs:
 
       # The key must match sidecars.yml.
       - id: sidecar-cache
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         with:
           path: |
             src-tauri/binaries
@@ -52,7 +52,7 @@ jobs:
         run: npm run sidecar
 
       - if: steps.sidecar-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         with:
           path: |
             src-tauri/binaries
@@ -83,7 +83,7 @@ jobs:
             echo "No updater signing key; building Linux packages without update signatures."
           fi
 
-      - uses: tauri-apps/tauri-action@v0
+      - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
