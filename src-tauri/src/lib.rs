@@ -2123,11 +2123,21 @@ fn spawn_clipboard_watch(app: tauri::AppHandle) {
 ///
 /// The first pass happens immediately rather than after a tick's wait, which is
 /// also what makes a launch *into* an open window start downloading at once —
-/// the window is reconciled against the wall clock, not waited for.
+/// the window is reconciled against the wall clock, not waited for. aria2 is
+/// often not listening yet by then, so a pass that could not look is tried
+/// again soon: a tick's wait would let a stopped queue run for all of it.
 fn spawn_schedule_watch(app: tauri::AppHandle) {
-    std::thread::spawn(move || loop {
-        schedule_tick(&app);
-        std::thread::sleep(schedule::TICK);
+    std::thread::spawn(move || {
+        let mut retry = Duration::from_millis(100);
+        loop {
+            if schedule_tick(&app) {
+                retry = Duration::from_millis(100);
+                std::thread::sleep(schedule::TICK);
+            } else {
+                std::thread::sleep(retry);
+                retry = (retry * 2).min(schedule::TICK);
+            }
+        }
     });
 }
 
@@ -2225,14 +2235,19 @@ fn record_finished(aria2: &Aria2, history: &history::History, mark: Option<&mut 
     }
 }
 
-fn schedule_tick(app: &tauri::AppHandle) {
+/// False when aria2 could not be asked, so nothing was enforced.
+fn schedule_tick(app: &tauri::AppHandle) -> bool {
     let (Some(aria2), Some(settings), Some(sched)) = (
         app.try_state::<Aria2>(),
         app.try_state::<SettingsState>(),
         app.try_state::<schedule::Schedule>(),
     ) else {
-        return;
+        return false;
     };
+    // The clock, Stop Queue and a settings save all tick. Two at once would
+    // each act on a list the other is changing.
+    static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
 
     let saved = sched.snapshot();
     let (enabled, queue_stopped, done_action) = settings
@@ -2250,7 +2265,7 @@ fn schedule_tick(app: &tauri::AppHandle) {
         && saved.starts.is_empty()
         && done_action == DoneAction::None
     {
-        return;
+        return true;
     }
 
     let daily_open = window_open(&settings);
@@ -2261,49 +2276,14 @@ fn schedule_tick(app: &tauri::AppHandle) {
         aria2_request(aria2.port, &secret, method, params).ok()
     };
 
-    // `seeder` because a finished torrent is `active` to aria2 for as long as
-    // it is uploading, and the window is about downloading. Stopping a seed is
-    // a removal everywhere else in garia — a clock must not quietly make it a
-    // pause instead.
-    let keys = serde_json::json!(["gid", "status", "seeder"]);
-    let mut rows: Vec<schedule::Row> = Vec::new();
-    let mut known: std::collections::BTreeSet<String> = Default::default();
-
-    for (method, params) in [
-        ("aria2.tellActive", serde_json::json!([keys])),
-        ("aria2.tellWaiting", serde_json::json!([0, 500, keys])),
-        ("aria2.tellStopped", serde_json::json!([0, 500, keys])),
-    ] {
-        let Some(answer) = ask(method, params) else {
-            // aria2 unreachable — say nothing and change nothing. Acting on a
-            // half-read picture is how a scheduler loses downloads.
-            return;
-        };
-        let Some(list) = answer.get("result").and_then(|r| r.as_array()) else {
-            return;
-        };
-        for item in list {
-            let gid = item.get("gid").and_then(|g| g.as_str()).unwrap_or_default();
-            let status = item
-                .get("status")
-                .and_then(|s| s.as_str())
-                .unwrap_or_default();
-            if gid.is_empty() {
-                continue;
-            }
-            let seeding = item.get("seeder").and_then(|s| s.as_str()) == Some("true");
-            known.insert(gid.to_string());
-            // Only the two lists a download can be pulled out of or put back
-            // into are worth deciding about; `tellStopped` is read to know
-            // which gids still exist at all.
-            if method != "aria2.tellStopped" && !seeding {
-                rows.push(schedule::Row {
-                    gid: gid.to_string(),
-                    status: status.to_string(),
-                });
-            }
-        }
-    }
+    // aria2 unreachable, or a half-read picture — say nothing and change
+    // nothing. Acting on half a list is how a scheduler loses downloads.
+    let Some((rows, known)) = ask("system.multicall", schedule::list_request())
+        .as_ref()
+        .and_then(schedule::read_lists)
+    else {
+        return false;
+    };
 
     let mut overridden = sched.overridden();
     let mut hold: Vec<String> = Vec::new();
@@ -2363,7 +2343,7 @@ fn schedule_tick(app: &tauri::AppHandle) {
         known.contains(gid) && !schedule::allowed(gid, open, &saved.starts, now)
     });
     sched.set_overridden(overridden);
-    sched.reconcile(&hold, &unhold, &spent, &known);
+    sched.reconcile(&hold, &unhold, &spent, &saved.gone(&known));
 
     let working = !rows.is_empty();
     // Held rows are still work, so a stopped queue does not look empty.
@@ -2377,6 +2357,7 @@ fn schedule_tick(app: &tauri::AppHandle) {
             done_action
         },
     );
+    true
 }
 
 /// Watches for the last unfinished download to land, then sleeps or shuts
