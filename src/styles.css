@@ -21,14 +21,18 @@
     /* Ink */
     --text: #2b2520;
     --muted: #4c463f;
-    --on-accent: #fff;
 
     /* Brand */
     --brand: #0c6c84;
 
     /* Accent */
+    /* --accent is for borders, bars and tints. Under a label it is
+       --accent-fill, and as text --accent-text: the plain one has too little
+       contrast for either. */
     --accent: #cf6a3a;
-    --accent-dk: #b2542b;
+    --accent-fill: #b9582d;
+    --accent-fill-hover: #9c4722;
+    --on-accent: #fff;
     --accent-soft: rgba(207, 106, 58, 0.12);
     --accent-mid: rgba(207, 106, 58, 0.2);
     --bar-end: #e08a52;
@@ -37,7 +41,7 @@
     --success: #275b3a;
     --warning: #71550a;
     --danger: #b3261e;
-    --danger-dk: #8f1e17;
+    --danger-hover: #8f1e17;
     --success-soft: rgba(39, 91, 58, 0.12);
     --success-mid: rgba(39, 91, 58, 0.2);
     --warning-soft: rgba(113, 85, 10, 0.12);
@@ -87,14 +91,16 @@
         --brand: #38a0b5;
 
         --accent: #e08a52;
-        --accent-dk: #cf6a3a;
+        --accent-fill: var(--accent);
+        --accent-fill-hover: #ea9c69;
+        --on-accent: #1c1916;
         --accent-soft: rgba(224, 138, 82, 0.2);
         --accent-mid: rgba(224, 138, 82, 0.32);
 
         --success: #7dae88;
         --warning: #d4a44a;
         --danger: #e06a62;
-        --danger-dk: #b3261e;
+        --danger-hover: #ea837c;
         --success-soft: rgba(125, 174, 136, 0.16);
         --success-mid: rgba(125, 174, 136, 0.26);
         --warning-soft: rgba(212, 164, 74, 0.16);
@@ -141,7 +147,7 @@ body {
 }
 
 :where(button, a, input, select, textarea, [tabindex]):focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--accent-text);
     outline-offset: 2px;
 }
 
@@ -436,7 +442,7 @@ html.in-app .statusbar {
 .pill:hover {
     background: var(--accent-soft);
     border-color: var(--accent);
-    color: var(--accent);
+    color: var(--accent-text);
 }
 .pill:disabled {
     opacity: 0.4;
@@ -450,7 +456,7 @@ html.in-app .statusbar {
 .pill.is-active {
     background: var(--accent-soft);
     border-color: var(--accent);
-    color: var(--accent);
+    color: var(--accent-text);
 }
 
 .search-field {
@@ -468,7 +474,7 @@ html.in-app .statusbar {
 }
 .search-field:focus-within {
     border-color: var(--accent);
-    color: var(--accent);
+    color: var(--accent-text);
 }
 
 .name-filter {
@@ -536,7 +542,7 @@ html.in-app .statusbar {
     padding: 0.55rem 1.1rem;
     border-radius: var(--radius);
     border: none;
-    background: var(--accent);
+    background: var(--accent-fill);
     color: var(--on-accent);
     font-family: inherit;
     font-size: 0.875rem;
@@ -547,7 +553,7 @@ html.in-app .statusbar {
     box-shadow: var(--shadow-sm);
 }
 .btn-primary:hover {
-    background: var(--accent-dk);
+    background: var(--accent-fill-hover);
 }
 .btn-primary:disabled {
     opacity: 0.5;
@@ -569,7 +575,7 @@ html.in-app .statusbar {
     box-shadow: var(--shadow-sm);
 }
 .btn-danger:hover {
-    background: var(--danger-dk);
+    background: var(--danger-hover);
 }
 
 .btn-secondary {
@@ -666,16 +672,14 @@ html.in-app .statusbar {
     padding: 0;
     border: none;
     background: none;
-    color: var(--accent);
+    color: var(--accent-text);
     font-family: inherit;
     font-size: 0.75rem;
     font-weight: 600;
     cursor: pointer;
-    opacity: 0.85;
     transition: opacity 0.15s;
 }
 .dl-section-link:hover {
-    opacity: 1;
     text-decoration: underline;
 }
 
@@ -699,7 +703,7 @@ html.in-app .statusbar {
     outline: none;
 }
 .dl-item:focus-visible {
-    box-shadow: inset 0 0 0 2px var(--accent);
+    box-shadow: inset 0 0 0 2px var(--accent-text);
 }
 
 .dl-icon {
@@ -856,7 +860,7 @@ html.in-app .statusbar {
 .dl-scan[data-scan="torrent"],
 .dl-scan[data-scan="video"] {
     background: var(--accent-soft);
-    color: var(--accent);
+    color: var(--accent-text);
 }
 .dl-scan[data-scan="done"],
 .dl-scan[data-scan="seeding"] {
@@ -1187,7 +1191,7 @@ html.in-app .statusbar {
     border-radius: 999px;
     border: 1px solid var(--border-strong);
     background: transparent;
-    color: var(--accent);
+    color: var(--accent-text);
     font: inherit;
     font-size: 0.74rem;
     font-weight: 600;
@@ -1355,13 +1359,13 @@ html.in-app .statusbar {
 .traffic-btn:hover,
 .traffic-btn[aria-expanded="true"] {
     background: var(--accent-soft);
-    color: var(--accent);
+    color: var(--accent-text);
     border-color: color-mix(in srgb, var(--accent) 55%, transparent);
 }
 /* Anything but full speed is why a download is slower than the line, so it
    says so in the bar's one accent colour. */
 .traffic-btn.capped {
-    color: var(--accent);
+    color: var(--accent-text);
 }
 
 .row-menu {
@@ -1428,7 +1432,6 @@ html.in-app .statusbar {
 }
 .row-menu-item.is-danger .row-menu-shortcut {
     color: inherit;
-    opacity: 0.7;
 }
 .row-menu-sep {
     height: 1px;
@@ -1470,7 +1473,7 @@ html.in-app .statusbar {
 }
 .traffic-option[aria-checked="true"] {
     background: var(--accent-soft);
-    color: var(--accent);
+    color: var(--accent-text);
 }
 .traffic-option-name {
     font-size: 0.82rem;
@@ -1505,7 +1508,6 @@ html.in-app .statusbar {
     align-items: center;
     gap: 0.35rem;
     margin-left: 0.9rem;
-    opacity: 0.75;
 }
 .kbd-hint kbd {
     font-family: inherit;
@@ -1540,7 +1542,7 @@ html.in-app .statusbar {
     height: 100%;
     border: 3px dashed var(--accent);
     border-radius: 20px;
-    color: var(--accent);
+    color: var(--accent-text);
     font-size: 1rem;
     font-weight: 600;
     justify-content: center;
@@ -1848,7 +1850,7 @@ html:not(.in-app) #help-overlay .modal {
 }
 .licenses-list a,
 .help-list a {
-    color: var(--accent);
+    color: var(--accent-text);
 }
 
 .text-btn {
@@ -1859,7 +1861,7 @@ html:not(.in-app) #help-overlay .modal {
     margin: 0;
     font: inherit;
     font-size: 0.82rem;
-    color: var(--accent);
+    color: var(--accent-text);
     cursor: pointer;
     text-decoration: underline;
     text-underline-offset: 0.15em;
@@ -2281,7 +2283,7 @@ html.in-app #setup-overlay .setup-body {
     background: none;
     font-family: inherit;
     font-size: 0.76rem;
-    color: var(--accent);
+    color: var(--accent-text);
     cursor: pointer;
 }
 .playlist-pick:hover {
@@ -2403,7 +2405,7 @@ html.in-app #setup-overlay .setup-body {
     color: var(--text);
 }
 .batch-kind.is-video {
-    color: var(--accent);
+    color: var(--accent-text);
 }
 .batch-kind.is-archive {
     color: var(--text);
@@ -3102,7 +3104,7 @@ html.prefs.in-app .modal {
 
 .detail-tab[aria-pressed="true"] {
     background: var(--accent-soft);
-    color: var(--accent);
+    color: var(--accent-text);
 }
 
 .detail-bar-track {
@@ -3500,7 +3502,7 @@ html.prefs.in-app .modal {
 }
 .seg button[aria-pressed="true"] {
     background: var(--accent-soft);
-    color: var(--accent);
+    color: var(--accent-text);
     font-weight: 600;
 }
 .seg button:disabled {
