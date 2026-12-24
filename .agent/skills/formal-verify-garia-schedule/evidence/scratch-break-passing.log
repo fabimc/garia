@@ -1,29 +1,18 @@
-Pinned TLC: TLC2 Version 2026.11.06.222357 (rev: d8fb231)
-Jar SHA-256: e1f11b75c4b5bc4478ba0ac5cb6ae28e40a01b0016bc33e0aa97da22dfdbcd7f
-TLC2 Version 2026.11.06.222357 (rev: d8fb231)
-Running breadth-first search Model-Checking with fp 37 and seed -1904108596515624910 with 8 workers on 8 cores with 3483MB heap and 64MB offheap memory [pid: 132779] (Linux 7.2.15-1-omarchy amd64, Eclipse Adoptium 21.0.13 64bit, MSBDiskFPSet, DiskStateQueue).
-Parsing file /home/fabimc/.herdr/worktrees/garia/worktree-calm-field-98d1/.agent/skills/formal-verify-garia-schedule/model/ScheduleHold.tla
-Parsing file /tmp/tlc-1844897964275624058/Integers.tla (jar:file:/home/fabimc/.herdr/worktrees/garia/worktree-calm-field-98d1/.agent/skills/formal-verify-garia-schedule/model/tla2tools.jar!/tla2sany/StandardModules/Integers.tla)
-Parsing file /tmp/tlc-1844897964275624058/_TLCTrace.tla (jar:file:/home/fabimc/.herdr/worktrees/garia/worktree-calm-field-98d1/.agent/skills/formal-verify-garia-schedule/model/tla2tools.jar!/tla2sany/StandardModules/_TLCTrace.tla)
-Parsing file /tmp/tlc-1844897964275624058/Naturals.tla (jar:file:/home/fabimc/.herdr/worktrees/garia/worktree-calm-field-98d1/.agent/skills/formal-verify-garia-schedule/model/tla2tools.jar!/tla2sany/StandardModules/Naturals.tla)
-Parsing file /tmp/tlc-1844897964275624058/TLC.tla (jar:file:/home/fabimc/.herdr/worktrees/garia/worktree-calm-field-98d1/.agent/skills/formal-verify-garia-schedule/model/tla2tools.jar!/tla2sany/StandardModules/TLC.tla)
-Parsing file /tmp/tlc-1844897964275624058/TLCExt.tla (jar:file:/home/fabimc/.herdr/worktrees/garia/worktree-calm-field-98d1/.agent/skills/formal-verify-garia-schedule/model/tla2tools.jar!/tla2sany/StandardModules/TLCExt.tla)
-Parsing file /tmp/tlc-1844897964275624058/Sequences.tla (jar:file:/home/fabimc/.herdr/worktrees/garia/worktree-calm-field-98d1/.agent/skills/formal-verify-garia-schedule/model/tla2tools.jar!/tla2sany/StandardModules/Sequences.tla)
-Parsing file /tmp/tlc-1844897964275624058/FiniteSets.tla (jar:file:/home/fabimc/.herdr/worktrees/garia/worktree-calm-field-98d1/.agent/skills/formal-verify-garia-schedule/model/tla2tools.jar!/tla2sany/StandardModules/FiniteSets.tla)
+Pinned TLC: TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Jar SHA-256: 936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStoreType=JKS -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=40503 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes=
+Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp 96 and seed 7306465670099817748 with 4 workers on 4 cores with 3040MB heap and 64MB offheap memory [pid: 3066] (Linux 6.18.44-fc-v5705 amd64, Ubuntu 21.0.13.1 x86_64, MSBDiskFPSet, DiskStateQueue).
+Parsing file /home/user/garia/.agent/skills/formal-verify-garia-schedule/model/ScheduleHold.tla
+Parsing file /tmp/Integers.tla
+Parsing file /tmp/Naturals.tla
 Semantic processing of module Naturals
 Semantic processing of module Integers
-Semantic processing of module Sequences
-Semantic processing of module FiniteSets
-Semantic processing of module TLC
-Semantic processing of module TLCExt
-Semantic processing of module _TLCTrace
 Semantic processing of module ScheduleHold
-Linting of module TLCExt
-Linting of module _TLCTrace
-Linting of module ScheduleHold
-Starting... (2026-11-14 11:13:30)
+Starting... (2026-12-24 21:46:57)
 Computing initial states...
-Finished computing initial states: 1 distinct state generated at 2026-11-14 11:13:30.
+Finished computing initial states: 1 distinct state generated at 2026-12-24 21:46:58.
 Error: Invariant UserPauseSafety is violated.
 Error: The behavior up to this point is:
 State 1: <Initial predicate>
@@ -65,14 +54,11 @@ State 3: <Tick line 140, col 6 to line 150, col 36 of module ScheduleHold>
 /\ badRelease = TRUE
 /\ startDue = FALSE
 
-294 states generated, 81 distinct states found, 0 states left on queue.
-The depth of the complete state graph search is 11.
-Finished in 00s at (2026-11-14 11:13:31)
-Trace exploration spec path: ./ScheduleHold_TTrace_1794676410.tla
+134 states generated, 59 distinct states found, 21 states left on queue.
+The depth of the complete state graph search is 7.
+The average outdegree of the complete state graph is 2 (minimum is 0, the maximum 4 and the 95th percentile is 4).
+Finished in 00s at (2026-12-24 21:46:58)
 
 TLC exit: 12 (0 = all checked invariants held)
-Config: /home/fabimc/.herdr/worktrees/garia/worktree-calm-field-98d1/.agent/skills/formal-verify-garia-schedule/model/ScheduleHold-passing.cfg
-Expected banner (must match evidence): TLC2 Version 2026.11.06.222357 (rev: d8fb231)
-Counterexample trace spec(s):
-/home/fabimc/.herdr/worktrees/garia/worktree-calm-field-98d1/.agent/skills/formal-verify-garia-schedule/model/ScheduleHold_TTrace_1794676410.tla
-Read every TLC result with the pstack /statechart skill (by name).
+Config: /home/user/garia/.agent/skills/formal-verify-garia-schedule/model/ScheduleHold-passing.cfg
+Expected banner (must match evidence): TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)

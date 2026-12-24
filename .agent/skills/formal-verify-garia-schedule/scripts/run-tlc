@@ -10,14 +10,14 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 MODEL="$ROOT/model"
 JAR="$MODEL/tla2tools.jar"
 
-# Pinned TLA+ tools: GitHub release tag v1.8.0 ("The Clarke release").
-# That release's tla2tools.jar banners as the TLC build below — tag name and
-# TLC version string differ; evidence logs must show this exact banner.
+# Pinned TLA+ tools: GitHub release tag v1.7.4. Not v1.8.0: that one is a
+# rolling build whose jar is replaced in place, so a pin on it stops matching.
+# Its tla2tools.jar banners as the TLC build below — tag name and TLC version
+# string differ; evidence logs must show this exact banner.
 # Bump URL + SHA + EXPECTED_TLC_BANNER together when changing the pin.
-TLA2TOOLS_URL="${TLA2TOOLS_URL:-https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar}"
-# v1.8.0 release asset was rebuilt 2026-11-06; pin matches current download.
-TLA2TOOLS_SHA256="${TLA2TOOLS_SHA256:-e1f11b75c4b5bc4478ba0ac5cb6ae28e40a01b0016bc33e0aa97da22dfdbcd7f}"
-EXPECTED_TLC_BANNER="${EXPECTED_TLC_BANNER:-TLC2 Version 2026.11.06.222357 (rev: d8fb231)}"
+TLA2TOOLS_URL="${TLA2TOOLS_URL:-https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar}"
+TLA2TOOLS_SHA256="${TLA2TOOLS_SHA256:-936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88}"
+EXPECTED_TLC_BANNER="${EXPECTED_TLC_BANNER:-TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)}"
 
 MODE="${1:-full}"
 case "$MODE" in

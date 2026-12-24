@@ -4,7 +4,13 @@ Two clocks and one verb. Enforced in Rust (`schedule.rs`), not only in the front
 
 ## Why Rust owns it
 
-aria2 resumes unfinished downloads from the session file before the webview paints. A shut window at 09:00 must already be shut by something that runs earlier than JavaScript.
+aria2 resumes unfinished downloads from the session file before the webview paints. A shut window at 09:00 must already be shut by something that runs earlier than JavaScript. aria2 is often not listening at the first look, so Garia looks again within a moment, not a tick (15 s) later.
+
+## A tick sees everything or does nothing
+
+- All three aria2 lists come in one batch, with no limit. aria2 answers a batch from one moment. Read apart, a download that moves between lists is in none of them, and that reads as deleted.
+- One tick at a time. The clock, Stop Queue and a settings save all start one.
+- A tick forgets only gids that were on file when it began. A download added while it runs keeps its hold.
 
 ## Daily window
 

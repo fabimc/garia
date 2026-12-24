@@ -67,6 +67,14 @@ pub struct Saved {
     pub held: BTreeSet<String>,
 }
 
+impl Saved {
+    /// The gids on file that aria2 does not have.
+    pub fn gone(&self, known: &BTreeSet<String>) -> BTreeSet<String> {
+        let on_file = self.held.iter().chain(self.starts.keys());
+        on_file.filter(|gid| !known.contains(*gid)).cloned().collect()
+    }
+}
+
 pub struct Schedule {
     file: PathBuf,
     saved: Mutex<Saved>,
@@ -145,16 +153,17 @@ impl Schedule {
         }
     }
 
-    /// One tick's worth of changes, written once. `known` is every gid aria2
-    /// still has — anything else has been deleted out from under us, and
-    /// keeping it would mean the file growing forever with the gids of
-    /// downloads nobody can name any more.
+    /// One tick's worth of changes, written once. `gone` is every gid that was
+    /// on file when the tick began and that aria2 no longer has — keeping
+    /// those would mean the file growing forever with downloads nobody can
+    /// name any more. A gid that is on file but not in `gone` may be one added
+    /// while the tick ran, and forgetting that hold would strand it.
     pub fn reconcile(
         &self,
         hold: &[String],
         unhold: &[String],
         spent: &[String],
-        known: &BTreeSet<String>,
+        gone: &BTreeSet<String>,
     ) {
         self.edit(|s| {
             for gid in hold {
@@ -166,10 +175,55 @@ impl Schedule {
             for gid in spent {
                 s.starts.remove(gid);
             }
-            s.held.retain(|gid| known.contains(gid));
-            s.starts.retain(|gid, _| known.contains(gid));
+            s.held.retain(|gid| !gone.contains(gid));
+            s.starts.retain(|gid, _| !gone.contains(gid));
         });
     }
+}
+
+/// Every download aria2 has, asked for in one batch. aria2 answers a batch in
+/// one go, so a download that moves from one list to the next is still in
+/// exactly one of them. Asked list by list, or page by page, it could be in
+/// none, which reads as deleted.
+pub fn list_request() -> serde_json::Value {
+    // `seeder` because a finished torrent is `active` to aria2 for as long as
+    // it is uploading, and the window is about downloading. Stopping a seed is
+    // a removal everywhere else in garia — a clock must not quietly make it a
+    // pause instead.
+    let keys = serde_json::json!(["gid", "status", "seeder"]);
+    // aria2 wants a count, so ask for more than there can be.
+    let all = i32::MAX;
+    serde_json::json!([[
+        { "methodName": "aria2.tellActive", "params": [keys] },
+        { "methodName": "aria2.tellWaiting", "params": [0, all, keys] },
+        { "methodName": "aria2.tellStopped", "params": [0, all, ["gid"]] },
+    ]])
+}
+
+/// What a tick decides about, and every gid aria2 has at all. `None` when any
+/// of the three lists is missing from the answer.
+pub fn read_lists(answer: &serde_json::Value) -> Option<(Vec<Row>, BTreeSet<String>)> {
+    let lists = answer.get("result")?.as_array()?;
+    let text = |item: &serde_json::Value, key: &str| {
+        item.get(key).and_then(|v| v.as_str()).unwrap_or_default().to_string()
+    };
+    let mut rows = Vec::new();
+    let mut known = BTreeSet::new();
+    for which in 0..3 {
+        for item in lists.get(which)?.get(0)?.as_array()? {
+            let gid = text(item, "gid");
+            if gid.is_empty() {
+                continue;
+            }
+            // Only the first two lists hold downloads that can be stopped or
+            // started; the last is read to know which gids still exist.
+            if which < 2 && text(item, "seeder") != "true" {
+                rows.push(Row { gid: gid.clone(), status: text(item, "status") });
+            }
+            known.insert(gid);
+        }
+    }
+    Some((rows, known))
 }
 
 /// Local minutes since midnight. Local rather than UTC because a window is a
@@ -435,6 +489,27 @@ mod tests {
     }
 
     #[test]
+    fn every_download_is_read_and_half_an_answer_is_not() {
+        let waiting: Vec<_> = (0..1200)
+            .map(|i| serde_json::json!({ "gid": format!("w{i}"), "status": "paused" }))
+            .collect();
+        let active = serde_json::json!([
+            { "gid": "a", "status": "active" },
+            { "gid": "s", "status": "active", "seeder": "true" },
+        ]);
+        let answer = serde_json::json!({ "result": [[active], [waiting], [[{ "gid": "done" }]]] });
+        let (rows, known) = read_lists(&answer).unwrap();
+        assert_eq!(rows.len(), 1201);
+        assert_eq!(known.len(), 1203);
+        assert!(known.contains("done") && known.contains("s"));
+
+        // aria2 answers a call that failed with an object where the list goes.
+        let answer = serde_json::json!({ "result": [[active], { "code": 1 }, [[]]] });
+        assert!(read_lists(&answer).is_none());
+        assert!(read_lists(&serde_json::json!({ "error": {} })).is_none());
+    }
+
+    #[test]
     fn a_deleted_download_is_forgotten_rather_than_kept_forever() {
         let file = scratch("prune");
         let sched = Schedule::new(file.clone());
@@ -443,10 +518,15 @@ mod tests {
         sched.set_start("gone", Some(9_000));
 
         let known: BTreeSet<String> = ["here".to_string()].into_iter().collect();
-        sched.reconcile(&[], &[], &[], &known);
+        let gone = sched.snapshot().gone(&known);
+        // Added while the tick was talking to aria2: not in its list, but not
+        // deleted either.
+        sched.hold("new");
+        sched.reconcile(&[], &[], &[], &gone);
 
         let saved = sched.snapshot();
         assert!(saved.held.contains("here"));
+        assert!(saved.held.contains("new"));
         assert!(!saved.held.contains("gone"));
         assert!(saved.starts.is_empty());
         let _ = std::fs::remove_file(&file);
@@ -457,13 +537,13 @@ mod tests {
         let file = scratch("spent");
         let sched = Schedule::new(file.clone());
         sched.set_start("aaaa", Some(1_000));
-        let known: BTreeSet<String> = ["aaaa".to_string()].into_iter().collect();
+        let gone = BTreeSet::new();
 
-        sched.reconcile(&["aaaa".to_string()], &[], &[], &known);
+        sched.reconcile(&["aaaa".to_string()], &[], &[], &gone);
         assert!(sched.snapshot().held.contains("aaaa"));
 
         // The hour comes round: the start time is spent and the hold released.
-        sched.reconcile(&[], &["aaaa".to_string()], &["aaaa".to_string()], &known);
+        sched.reconcile(&[], &["aaaa".to_string()], &["aaaa".to_string()], &gone);
         let saved = sched.snapshot();
         assert!(saved.held.is_empty());
         assert!(saved.starts.is_empty());
