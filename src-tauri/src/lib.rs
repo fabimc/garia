@@ -17,6 +17,7 @@ mod file_priorities;
 mod ftp;
 mod history;
 mod logins;
+mod private_file;
 mod schedule;
 
 /// The aria2c child process plus the RPC secret it was started with. The
@@ -495,9 +496,8 @@ fn normalise_no_proxy(input: &str) -> String {
     out.join(",")
 }
 
-/// aria2's `--all-proxy`. User and password are separate flags so a
-/// `:` in the password is not a second host.
-fn proxy_arg(settings: &Settings) -> Option<String> {
+/// The proxy without its login.
+fn proxy_address(settings: &Settings) -> Option<String> {
     if !settings.proxy_enabled || settings.proxy_host.is_empty() {
         return None;
     }
@@ -507,10 +507,11 @@ fn proxy_arg(settings: &Settings) -> Option<String> {
     ))
 }
 
-/// yt-dlp takes one URL, so the login has to live in it. Percent-encoded,
-/// because a password with `@` would steal the host.
-fn ytdlp_proxy_url(settings: &Settings) -> Option<String> {
-    let base = proxy_arg(settings)?;
+/// One URL with the login in it, for aria2 and yt-dlp. Percent-encoded,
+/// because a password with `@` would steal the host, and because aria2 trims
+/// the values in its configuration file.
+fn proxy_url(settings: &Settings) -> Option<String> {
+    let base = proxy_address(settings)?;
     if settings.proxy_user.is_empty() && settings.proxy_password.is_empty() {
         return Some(base);
     }
@@ -518,6 +519,23 @@ fn ytdlp_proxy_url(settings: &Settings) -> Option<String> {
     let pass = encode_userinfo(&settings.proxy_password);
     let rest = base.strip_prefix("http://")?;
     Some(format!("http://{user}:{pass}@{rest}"))
+}
+
+/// yt-dlp's proxy goes in its environment, not on its command line: any
+/// account on the machine can read a command line, only the owner the
+/// environment. The bypass list is set even when empty, so that one from
+/// Garia's own environment does not apply to this proxy.
+fn ytdlp_proxy_env(settings: &Settings) -> Vec<(&'static str, String)> {
+    let Some(proxy) = proxy_url(settings) else {
+        return Vec::new();
+    };
+    let mut env: Vec<_> = ["http_proxy", "https_proxy", "all_proxy"]
+        .into_iter()
+        .chain(["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"])
+        .map(|name| (name, proxy.clone()))
+        .collect();
+    env.extend(["no_proxy", "NO_PROXY"].map(|name| (name, settings.proxy_no_proxy.clone())));
+    env
 }
 
 fn encode_userinfo(s: &str) -> String {
@@ -3157,10 +3175,6 @@ fn video_probe_blocking(
         "--no-warnings".to_string(),
         "--no-progress".to_string(),
     ]);
-    if let Some(proxy) = ytdlp_proxy_url(&current) {
-        args.push("--proxy".to_string());
-        args.push(proxy);
-    }
     // The same jar aria2 loads at launch. Probes read it immediately — no
     // restart — so a logged-in watch page can be listed without a relaunch.
     let cookie = current.cookie_file.trim();
@@ -3172,12 +3186,8 @@ fn video_probe_blocking(
     args.push("--".to_string());
     args.push(url);
 
-    let no_proxy = current.proxy_no_proxy.clone();
-    let env = if current.proxy_enabled && !no_proxy.is_empty() {
-        vec![("NO_PROXY", no_proxy.as_str()), ("no_proxy", no_proxy.as_str())]
-    } else {
-        Vec::new()
-    };
+    let env = ytdlp_proxy_env(&current);
+    let env: Vec<(&str, &str)> = env.iter().map(|(k, v)| (*k, v.as_str())).collect();
     let out = run_watched(&cmd[0], &args, 120, &env, true)?;
     if !out.status.success() {
         // yt-dlp's own diagnosis is better than anything we could write: it
@@ -3607,21 +3617,24 @@ fn aria2c_candidates() -> Vec<String> {
 /// Everything aria2 is started with. A Vec rather than an array because one
 /// of them is conditional: `--seed-time=0` does not mean "no time limit", it
 /// means "never seed", so the option has to be absent rather than zero.
+///
+/// Any account on the machine can read a command line, so no secret is here.
+/// Those are in `aria2_conf`.
 fn aria2_args(
     port: u16,
-    secret: &str,
+    conf_file: &Path,
     session_file: &Path,
     netrc_file: &Path,
     settings: &Settings,
 ) -> Vec<String> {
     let mut args = vec![
+        format!("--conf-path={}", conf_file.display()),
         "--enable-rpc".to_string(),
         // The one line that decides whether this socket is the machine's or
         // the network's. aria2 offers no middle setting — there is no "listen
         // on this interface only" for the RPC port — so it is all or loopback.
         format!("--rpc-listen-all={}", settings.remote_control),
         format!("--rpc-listen-port={port}"),
-        format!("--rpc-secret={secret}"),
         "--quiet=true".to_string(),
         format!("--dir={}", settings.download_dir),
         // The user's settings, applied from the first second. The first two are
@@ -3670,19 +3683,50 @@ fn aria2_args(
     if !settings.cookie_file.is_empty() {
         args.push(format!("--load-cookies={}", settings.cookie_file));
     }
-    if let Some(proxy) = proxy_arg(settings) {
-        args.push(format!("--all-proxy={proxy}"));
-        if !settings.proxy_user.is_empty() {
-            args.push(format!("--all-proxy-user={}", settings.proxy_user));
-        }
-        if !settings.proxy_password.is_empty() {
-            args.push(format!("--all-proxy-passwd={}", settings.proxy_password));
-        }
-        if !settings.proxy_no_proxy.is_empty() {
-            args.push(format!("--no-proxy={}", settings.proxy_no_proxy));
-        }
+    if proxy_address(settings).is_some() && !settings.proxy_no_proxy.is_empty() {
+        args.push(format!("--no-proxy={}", settings.proxy_no_proxy));
     }
     args
+}
+
+/// The configuration file aria2 starts with: the user's own, which naming
+/// another one would switch off, and then Garia's secrets.
+fn aria2_conf(users: &[u8], secret: &str, settings: &Settings) -> Vec<u8> {
+    let mut ours = format!("rpc-secret={secret}\n");
+    let mut replaced = vec!["rpc-secret"];
+    if let Some(proxy) = proxy_url(settings) {
+        ours.push_str(&format!("all-proxy={proxy}\n"));
+        // Either of these would override the login inside the address.
+        replaced.extend(["all-proxy", "all-proxy-user", "all-proxy-passwd"]);
+    }
+    let mut conf = Vec::new();
+    for line in users.split(|b| *b == b'\n') {
+        let key = line.split(|b| *b == b'=').next().unwrap_or_default();
+        if !replaced.iter().any(|r| key.trim_ascii() == r.as_bytes()) {
+            conf.extend_from_slice(line);
+            conf.push(b'\n');
+        }
+    }
+    conf.extend_from_slice(ours.as_bytes());
+    conf
+}
+
+/// The file aria2 would have read by itself, looked for where it looks.
+fn users_aria2_conf() -> Vec<u8> {
+    let Some(home) = std::env::var_os("HOME").map(PathBuf::from) else {
+        return Vec::new();
+    };
+    let old = home.join(".aria2/aria2.conf");
+    let file = if old.exists() {
+        old
+    } else {
+        std::env::var_os("XDG_CONFIG_HOME")
+            .map(PathBuf::from)
+            .filter(|dir| dir.is_absolute())
+            .unwrap_or_else(|| home.join(".config"))
+            .join("aria2/aria2.conf")
+    };
+    fs::read(file).unwrap_or_default()
 }
 
 /// A line that stays with the URI above it. aria2's reader (`UriListParser`)
@@ -3836,13 +3880,19 @@ fn spawn_aria2(
     settings: &Settings,
 ) -> Option<Child> {
     sanitize_session_file(session_file);
+    let conf_file = session_file.with_file_name("aria2.conf");
+    let conf = aria2_conf(&users_aria2_conf(), secret, settings);
+    if let Err(e) = private_file::write(&conf_file, conf) {
+        eprintln!("[garia] Could not write {}: {e}", conf_file.display());
+        return None;
+    }
     for bin in aria2c_candidates() {
         if bin.contains('/') && !Path::new(&bin).exists() {
             continue;
         }
 
         let child = Command::new(&bin)
-            .args(aria2_args(port, secret, session_file, netrc_file, settings))
+            .args(aria2_args(port, &conf_file, session_file, netrc_file, settings))
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn();
@@ -4979,12 +5029,12 @@ mod tests {
     #[test]
     fn no_seed_time_means_no_seed_time_option() {
         let settings = settings_from(r#"{"downloadDir":"/tmp","seedTimeMinutes":0}"#);
-        let args = aria2_args(6800, "s", Path::new("/tmp/s.txt"), Path::new("/tmp/no-netrc"), &settings);
+        let args = aria2_args(6800, Path::new("/tmp/a.conf"), Path::new("/tmp/s.txt"), Path::new("/tmp/no-netrc"), &settings);
         assert!(!args.iter().any(|a| a.starts_with("--seed-time")));
         assert!(args.iter().any(|a| a == "--seed-ratio=1"));
 
         let settings = settings_from(r#"{"downloadDir":"/tmp","seedTimeMinutes":90}"#);
-        let args = aria2_args(6800, "s", Path::new("/tmp/s.txt"), Path::new("/tmp/no-netrc"), &settings);
+        let args = aria2_args(6800, Path::new("/tmp/a.conf"), Path::new("/tmp/s.txt"), Path::new("/tmp/no-netrc"), &settings);
         assert!(args.iter().any(|a| a == "--seed-time=90"));
     }
 
@@ -4995,11 +5045,11 @@ mod tests {
     #[test]
     fn the_socket_is_loopback_unless_remote_control_says_otherwise() {
         let off = settings_from(r#"{"downloadDir":"/tmp"}"#);
-        let args = aria2_args(6800, "s", Path::new("/tmp/s.txt"), Path::new("/tmp/no-netrc"), &off);
+        let args = aria2_args(6800, Path::new("/tmp/a.conf"), Path::new("/tmp/s.txt"), Path::new("/tmp/no-netrc"), &off);
         assert!(args.iter().any(|a| a == "--rpc-listen-all=false"));
 
         let on = settings_from(r#"{"downloadDir":"/tmp","remoteControl":true}"#);
-        let args = aria2_args(6800, "s", Path::new("/tmp/s.txt"), Path::new("/tmp/no-netrc"), &on);
+        let args = aria2_args(6800, Path::new("/tmp/a.conf"), Path::new("/tmp/s.txt"), Path::new("/tmp/no-netrc"), &on);
         assert!(args.iter().any(|a| a == "--rpc-listen-all=true"));
     }
 
@@ -5035,22 +5085,45 @@ mod tests {
         let s = settings_from(r#"{"downloadDir":"/tmp"}"#);
         assert!(!s.proxy_enabled);
         assert_eq!(s.proxy_port, 8080);
-        let args = aria2_args(6800, "s", Path::new("/tmp/s.txt"), Path::new("/tmp/no-netrc"), &s);
-        assert!(!args.iter().any(|a| a.starts_with("--all-proxy")));
+        let args = aria2_args(6800, Path::new("/tmp/a.conf"), Path::new("/tmp/s.txt"), Path::new("/tmp/no-netrc"), &s);
+        assert!(!args.iter().any(|a| a.contains("proxy")));
+        assert_eq!(aria2_conf(b"", "abc", &s), b"\nrpc-secret=abc\n");
+        assert!(ytdlp_proxy_env(&s).is_empty());
     }
 
     #[test]
-    fn an_enabled_proxy_is_an_all_proxy_flag() {
+    fn an_enabled_proxy_keeps_its_login_off_the_command_line() {
         let mut s = settings_from(
             r#"{"downloadDir":"/tmp","proxyEnabled":true,"proxyHost":"proxy.example.com","proxyPort":3128,"proxyUser":"sam"}"#,
         );
         s.proxy_password = "s3cret".into();
         s.proxy_no_proxy = "localhost,127.0.0.1".into();
-        let args = aria2_args(6800, "s", Path::new("/tmp/s.txt"), Path::new("/tmp/no-netrc"), &s);
-        assert!(args.iter().any(|a| a == "--all-proxy=http://proxy.example.com:3128"));
-        assert!(args.iter().any(|a| a == "--all-proxy-user=sam"));
-        assert!(args.iter().any(|a| a == "--all-proxy-passwd=s3cret"));
+        let args = aria2_args(6800, Path::new("/tmp/a.conf"), Path::new("/tmp/s.txt"), Path::new("/tmp/no-netrc"), &s);
         assert!(args.iter().any(|a| a == "--no-proxy=localhost,127.0.0.1"));
+        assert!(!args.iter().any(|a| a.contains("s3cret") || a.contains("secret")));
+
+        let conf = String::from_utf8(aria2_conf(b"", "abc", &s)).unwrap();
+        assert!(conf.contains("all-proxy=http://sam:s3cret@proxy.example.com:3128\n"));
+        let env = ytdlp_proxy_env(&s);
+        assert!(env.contains(&("https_proxy", "http://sam:s3cret@proxy.example.com:3128".into())));
+        assert!(env.contains(&("no_proxy", "localhost,127.0.0.1".into())));
+    }
+
+    /// aria2 reads one configuration file. Garia's replaces the user's, so it
+    /// has to carry it.
+    #[test]
+    fn the_users_own_aria2_conf_still_counts() {
+        let users = b"# mine\nuser-agent=x\nrpc-secret=old\nall-proxy-user=bob";
+        let mut s = settings_from(r#"{"downloadDir":"/tmp"}"#);
+        let conf = String::from_utf8(aria2_conf(users, "abc", &s)).unwrap();
+        assert_eq!(conf, "# mine\nuser-agent=x\nall-proxy-user=bob\nrpc-secret=abc\n");
+
+        s.proxy_enabled = true;
+        s.proxy_host = "p".into();
+        s.proxy_password = " a#b\n".into();
+        let conf = String::from_utf8(aria2_conf(users, "abc", &s)).unwrap();
+        assert!(!conf.contains("bob"));
+        assert!(conf.ends_with("all-proxy=http://:%20a%23b%0A@p:8080\n"), "{conf}");
     }
 
     #[test]
@@ -5092,7 +5165,7 @@ mod tests {
         s.proxy_user = "a@b".into();
         s.proxy_password = "p@ss:word".into();
         assert_eq!(
-            ytdlp_proxy_url(&s).as_deref(),
+            proxy_url(&s).as_deref(),
             Some("http://a%40b:p%40ss%3Aword@proxy.example.com:3128")
         );
     }
@@ -5177,7 +5250,7 @@ mod tests {
         let _ = fs::remove_file(&netrc);
 
         let settings = settings_from(r#"{"downloadDir":"/tmp"}"#);
-        let args = aria2_args(6800, "s", Path::new("/tmp/s.txt"), &netrc, &settings);
+        let args = aria2_args(6800, Path::new("/tmp/a.conf"), Path::new("/tmp/s.txt"), &netrc, &settings);
         assert!(!args.iter().any(|a| a.starts_with("--netrc-path")));
         assert!(!args.iter().any(|a| a.starts_with("--load-cookies")));
 
@@ -5188,7 +5261,7 @@ mod tests {
             r#"{{"downloadDir":"/tmp","cookieFile":"{}"}}"#,
             jar.display()
         ));
-        let args = aria2_args(6800, "s", Path::new("/tmp/s.txt"), &netrc, &settings);
+        let args = aria2_args(6800, Path::new("/tmp/a.conf"), Path::new("/tmp/s.txt"), &netrc, &settings);
         assert!(args
             .iter()
             .any(|a| a == &format!("--netrc-path={}", netrc.display())));

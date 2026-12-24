@@ -6,6 +6,7 @@ Garia ships three tools so downloads do not depend on system package managers. `
 
 - Build from upstream 1.37.0 into `src-tauri/binaries/`.
 - Must link only the OS (system OpenSSL / system zlib). Refuse to install a binary with external library dependencies.
+- One source change: refuse an FTP command with a line break in it. The build stops if the change no longer fits.
 - Trimmed: no Metalink, SFTP, Firefox cookie import, async DNS (unused).
 
 ## ffmpeg (bundled wins)
