@@ -993,6 +993,9 @@ fn aria2_call(
     let settings = app.state::<SettingsState>();
     let schedule = app.state::<schedule::Schedule>();
 
+    if let Some(method) = refused_method(method, &params) {
+        return Err(format!("the window may not call {method}"));
+    }
     // The scheduler pauses a download on its way in, which it can only do to
     // one it can see. A batch is for reading the list; adds come one at a time.
     if method == "system.multicall" && batch_adds(&params) {
@@ -1028,6 +1031,47 @@ fn aria2_call(
         }
     }
     Ok(out)
+}
+
+/// What the window asks aria2 for, and so all it may ask. aria2 can also be
+/// told to shut down, or to write files of its own. A page showing names and
+/// titles from the internet has no reason to reach those.
+const WINDOW_METHODS: &[&str] = &[
+    "aria2.addTorrent",
+    "aria2.addUri",
+    "aria2.changeGlobalOption",
+    "aria2.changeOption",
+    "aria2.changePosition",
+    "aria2.forcePause",
+    "aria2.getGlobalStat",
+    "aria2.getOption",
+    "aria2.getPeers",
+    "aria2.getServers",
+    "aria2.pause",
+    "aria2.remove",
+    "aria2.removeDownloadResult",
+    "aria2.tellActive",
+    "aria2.tellStatus",
+    "aria2.tellStopped",
+    "aria2.tellWaiting",
+    "aria2.unpause",
+];
+
+/// The first method in a call that is not on the list. A batch is judged by
+/// what is in it, and one that cannot be read is refused whole.
+fn refused_method(method: &str, params: &serde_json::Value) -> Option<String> {
+    let allowed = |name: &str| WINDOW_METHODS.contains(&name);
+    if method != "system.multicall" {
+        return (!allowed(method)).then(|| method.to_string());
+    }
+    let Some(calls) = params.get(0).and_then(|c| c.as_array()) else {
+        return Some(method.to_string());
+    };
+    calls
+        .iter()
+        .map(|c| c.get("methodName").and_then(|m| m.as_str()).unwrap_or(""))
+        .find(|name| !allowed(name))
+        .map(str::to_string)
 }
 
 fn adds_a_smuggled_command(params: &serde_json::Value) -> bool {
@@ -4852,6 +4896,32 @@ mod tests {
         assert!(!adds_a_smuggled_command(&serde_json::json!([])));
     }
 
+    /// A method the pages call and this list lacks is a button that fails.
+    #[test]
+    fn the_window_may_call_what_its_pages_call_and_nothing_else() {
+        let pages = [
+            include_str!("../../src/main.js"),
+            include_str!("../../src/add-dialog.js"),
+            include_str!("../../src/settings.js"),
+        ];
+        let mut called = std::collections::BTreeSet::new();
+        for page in pages {
+            for part in page.split("\"aria2.").skip(1) {
+                called.insert(format!("aria2.{}", part.split('"').next().unwrap()));
+            }
+        }
+        assert_eq!(called.iter().collect::<Vec<_>>(), WINDOW_METHODS.iter().collect::<Vec<_>>());
+
+        let none = serde_json::json!([]);
+        assert_eq!(refused_method("aria2.pause", &none), None);
+        assert_eq!(refused_method("aria2.shutdown", &none).as_deref(), Some("aria2.shutdown"));
+        let batch = |name: &str| serde_json::json!([[{ "methodName": "aria2.tellActive" }, { "methodName": name }]]);
+        assert_eq!(refused_method("system.multicall", &batch("aria2.tellWaiting")), None);
+        assert!(refused_method("system.multicall", &batch("aria2.saveSession")).is_some());
+        assert!(refused_method("system.multicall", &batch("system.multicall")).is_some());
+        assert!(refused_method("system.multicall", &none).is_some());
+    }
+
     #[test]
     fn batch_adds_spots_an_add_in_a_batch() {
         let reads = serde_json::json!([[{ "methodName": "aria2.tellActive", "params": [] }]]);
@@ -5225,14 +5295,14 @@ mod tests {
         }
     }
 
-    /// The pairing QR carries the secret and nothing else, so it is always the
-    /// same 32 characters and therefore always the same size: 29 modules a
-    /// side, which is version 3 at error-correction level M. Version 2 stops
-    /// at 26 bytes of the byte mode a lowercase hex token has to use.
+    /// 32 characters fit version 3 at error-correction level M: 29 modules a
+    /// side. A token that is mostly digits packs tighter and comes out one
+    /// version smaller, so the size of a random one is not fixed.
     #[test]
     fn the_pairing_qr_is_a_square_of_modules() {
+        assert_eq!(qr_of("abcdefabcdefabcdefabcdefabcdefab").0, 29);
         let (width, modules) = qr_of(&random_secret());
-        assert_eq!(width, 29);
+        assert!(matches!(width, 25 | 29), "{width}");
         assert_eq!(modules.len(), width * width);
         // A finder pattern sits in each of three corners, so the top-left
         // module is dark in every QR ever made.

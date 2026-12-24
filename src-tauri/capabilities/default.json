@@ -7,14 +7,11 @@
     "settings"
   ],
   "permissions": [
-    "core:default",
+    "core:event:default",
     "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize",
     "opener:default",
-    "dialog:default",
-    "notification:default",
-    "deep-link:default",
-    "window-state:default",
-    "updater:default",
-    "core:tray:default"
+    "dialog:allow-open",
+    "notification:default"
   ]
 }
