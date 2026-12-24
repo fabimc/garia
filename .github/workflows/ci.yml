@@ -1,0 +1,83 @@
+name: CI
+
+# Every pull request, and master after a merge. The weekly run is for the
+# advisory check: a dependency can become vulnerable without a commit here.
+on:
+  pull_request:
+  push:
+    branches: [master]
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Unit tests
+        run: npm test
+      - name: Verification harness tests
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+        run: |
+          npm ci --prefix .agent/skills/verify-garia/helpers
+          node --test .agent/skills/verify-garia/helpers/control-garia.test.mjs
+      - name: Shell scripts
+        run: shellcheck scripts/*.sh
+
+  rust:
+    # The release builds on 22.04, so that is where a compile error has to show.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential libssl-dev libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev librsvg2-dev libxdo-dev pkg-config
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+          key: rust-tests-ubuntu-22.04-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: rust-tests-ubuntu-22.04-
+      # Tauri's build script checks that the bundled files exist. The tests
+      # never run them, so empty ones save building aria2 and ffmpeg.
+      - name: Stand in for the sidecars
+        run: |
+          mkdir -p src-tauri/binaries src-tauri/resources
+          touch src-tauri/binaries/{aria2c,ffmpeg}-x86_64-unknown-linux-gnu
+          touch src-tauri/resources/yt-dlp
+      - name: Tests
+        run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+
+  advisories:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v5
+        with:
+          path: ~/.cargo/bin/cargo-audit
+          key: cargo-audit-0.23
+      - name: Rust dependencies
+        working-directory: src-tauri
+        run: |
+          command -v cargo-audit >/dev/null || cargo install cargo-audit --locked --version '^0.23'
+          cargo audit
+      - name: npm dependencies
+        run: npm audit --audit-level=high

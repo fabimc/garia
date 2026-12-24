@@ -5,6 +5,8 @@ description = "A lightweight download manager"
 authors = ["Fabián Montealegre"]
 license = "MIT"
 edition = "2021"
+# The highest `rust-version` among the locked Tauri crates.
+rust-version = "1.90"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 

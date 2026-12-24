@@ -64,12 +64,8 @@ pub fn page_url_in(text: &str) -> Option<String> {
     None
 }
 
-/// The first file URL in a clipboard dump. Magnets count; a bare page does not.
-pub fn file_url_in(text: &str) -> Option<String> {
-    file_urls_in(text).into_iter().next()
-}
-
-/// Every distinct file URL in a clipboard dump. A paste of several links
+/// Every distinct file URL in a clipboard dump. Magnets count; a bare page
+/// does not. A paste of several links
 /// opens the batch review instead of offering only the first one.
 pub fn file_urls_in(text: &str) -> Vec<String> {
     let mut urls = Vec::new();
@@ -336,6 +332,10 @@ fn from_hex(b: u8) -> Option<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn file_url_in(text: &str) -> Option<String> {
+        file_urls_in(text).into_iter().next()
+    }
 
     fn url_from_garia_link(link: &str) -> Option<String> {
         catch_from_garia_link(link).map(|event| event.url)
