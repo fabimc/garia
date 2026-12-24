@@ -6,7 +6,7 @@ Garia is a Linux desktop app. The [root README](../README.md) has the short path
 
 | Tool | Version | Install (Debian/Ubuntu) |
 |------|---------|-------------------------|
-| [Rust](https://www.rust-lang.org/) | 1.70+ | [rustup](https://rustup.rs/) |
+| [Rust](https://www.rust-lang.org/) | 1.90+ | [rustup](https://rustup.rs/) |
 | [Node.js](https://nodejs.org/) | 18+ | distro package or nvm |
 | WebKitGTK + build deps | — | see below |
 

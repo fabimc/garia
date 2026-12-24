@@ -59,7 +59,7 @@ For a more detailed description, dependencies, sidecar notes, signing, and the r
 
 | Tool | Version | Install (Debian/Ubuntu) |
 |------|---------|-------------------------|
-| Rust | 1.70+ | [rustup](https://rustup.rs/) |
+| Rust | 1.90+ | [rustup](https://rustup.rs/) |
 | Node.js | 18+ | distro package or nvm |
 | WebKitGTK / build deps | — | `libwebkit2gtk-4.1-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf pkg-config build-essential` |
 

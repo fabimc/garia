@@ -405,7 +405,7 @@ mod tests {
     }
 
     #[test]
-    fn pause_is_merged_into_the_options_addUri_already_carries() {
+    fn pause_is_merged_into_the_options_add_uri_already_carries() {
         let params = serde_json::json!([["http://example.test/f.iso"], { "dir": "/tmp" }]);
         let out = with_pause(params);
         assert_eq!(out[1]["dir"], "/tmp");
