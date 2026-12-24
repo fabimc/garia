@@ -28,7 +28,11 @@ jobs:
       - name: Unit tests
         run: npm test
       - name: Verification harness tests
-        run: node --test .agent/skills/verify-garia/helpers/control-garia.test.mjs
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+        run: |
+          npm ci --prefix .agent/skills/verify-garia/helpers
+          node --test .agent/skills/verify-garia/helpers/control-garia.test.mjs
       - name: Shell scripts
         run: shellcheck scripts/*.sh
 
