@@ -12,6 +12,8 @@ The main window is a live list of aria2 downloads. The frontend polls every seco
 - A successful removal can leave no result for a never-started download. Retry
   the result purge for aria2's filing race; a final missing-GID error for that
   removed gid is success, but other purge failures remain errors.
+- The list stays cheap with thousands of rows. Three rules keep it so: a pass yields by time, not by row count; an update writes only values that changed; a row off screen is not drawn (`content-visibility`). The last one switches off subgrid, so no column may size itself by its content.
+- Measure list speed in the real app. WebKitGTK and Chromium disagree on what is slow.
 - A poll that interrupts a batched filter pass must finish filtering again, even if no download changed. Rows and counts must agree with the latest search and sidebar view.
 - Keyboard selection should not scan every row more than needed; hidden windows
   keep the slower poll interval.

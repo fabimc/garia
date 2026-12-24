@@ -1769,7 +1769,7 @@ test("a poll completes an interrupted large-list filter without repeating clean 
     const context = vm.createContext({
       listEl, nameFilter: needle, activeFilter,
       filterDirty: false, filterGeneration: 0, filterPending: false, pollDomLock: null,
-      LARGE_LIST_THRESHOLD: 64, FILTER_BATCH_SIZE: 16, RENDER_BATCH_SIZE: 8,
+      LARGE_LIST_THRESHOLD: 64, timeSlice: () => ({ spent: () => true, renew: noop }),
       document: { hidden: false, getElementById: (id) => elements[id] || null },
       window: {}, console: { error: (error) => errors.push(error) },
       yieldToPaint: () => ++yields === 1 ? new Promise((resolve) => { resume = resolve; }) : Promise.resolve(),
