@@ -80,10 +80,7 @@ pub struct Schedule {
 
 impl Schedule {
     pub fn new(file: PathBuf) -> Self {
-        let saved = std::fs::read_to_string(&file)
-            .ok()
-            .and_then(|text| serde_json::from_str::<Saved>(&text).ok())
-            .unwrap_or_default();
+        let saved = crate::private_file::read_json::<Saved>(&file).unwrap_or_default();
         Self {
             file,
             saved: Mutex::new(saved),
@@ -104,14 +101,13 @@ impl Schedule {
             return Saved::default();
         };
         change(&mut guard);
-        let copy = guard.clone();
-        drop(guard);
-        if let Ok(json) = serde_json::to_string_pretty(&copy) {
-            if let Err(e) = std::fs::write(&self.file, json) {
+        // Written while still locked, so two changes reach the disk in order.
+        if let Ok(json) = serde_json::to_string_pretty(&*guard) {
+            if let Err(e) = crate::private_file::write(&self.file, json) {
                 eprintln!("[garia] Could not write the schedule: {e}");
             }
         }
-        copy
+        guard.clone()
     }
 
     pub fn hold(&self, gid: &str) {
