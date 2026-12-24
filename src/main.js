@@ -578,12 +578,18 @@ async function hydrateFilePriorities() {
   }
 }
 
+// Each save is the whole map, so they go one after the other: two at once
+// could land in either order, and the older one would win.
+let priorityWrites = Promise.resolve();
+
 function saveFilePriorities() {
   const raw = snapshotFilePriorities();
   saveFilePrioritiesLocal(raw);
   const inv = window.__TAURI__?.core?.invoke;
   if (typeof inv === "function") {
-    inv("save_file_priorities", { priorities: raw }).catch((err) => console.error(err));
+    priorityWrites = priorityWrites
+      .then(() => inv("save_file_priorities", { priorities: raw }))
+      .catch((err) => console.error(err));
   }
 }
 
