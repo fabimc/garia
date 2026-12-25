@@ -69,6 +69,8 @@ Optional: `GARIA_RUN_ID=my-run ./helpers/control-garia launch`.
 
 Read-only. Exit `0` only when the instance **we** launched owns live mock + UI PIDs, RPC works, HTTP works, `#conn-text` shows `aria2 · …`, rows are present, and the brand wordmark is visible. Run doctor whenever anything looks off before driving.
 
+`./helpers/control-garia stop-mock` stops only the mock PID in `.run/state.json`. After that, doctor fails, and `browser` commands still attach while the UI and Chromium from this launch are alive. `browser reload` then returns once `#conn-text` has text. It does not wait for `aria2 ·`, because that label cannot appear while the mock is down. Use that only for the unavailable-engine journey, then `cleanup`.
+
 ## Drive
 
 Helper: `.agent/skills/verify-garia/helpers/control-garia` (executable). Installs Playwright into `helpers/node_modules` on first use.
@@ -147,7 +149,7 @@ After failed iterations, run cleanup before relaunching so `:6800` and the UI po
 
 | Path | Invocation |
 | --- | --- |
-| `helpers/control-garia` | `./helpers/control-garia <launch\|doctor\|cleanup\|browser\|rpc> …` |
+| `helpers/control-garia` | `./helpers/control-garia <launch\|doctor\|stop-mock\|cleanup\|browser\|rpc> …` |
 | `helpers/control-garia.mjs` | Same, via `node` (wrapper ensures `npm install` in `helpers/`) |
 | `helpers/ux-visual-baselines` | CDP screenshots after `launch` (see Visual baselines) |
 | `helpers/native-quit` | `./helpers/native-quit [--bin PATH] [--out DIR] [menu-click\|ctrl-q\|tray-quit …]` — native Quit journeys under Xvfb; no `launch` needed |
