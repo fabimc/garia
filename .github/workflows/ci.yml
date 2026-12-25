@@ -33,8 +33,12 @@ jobs:
         run: |
           npm ci --prefix .agent/skills/verify-garia/helpers
           node --test .agent/skills/verify-garia/helpers/control-garia.test.mjs
+      - name: Keyboard activation
+        run: |
+          npx --prefix .agent/skills/verify-garia/helpers playwright install --with-deps chromium
+          node --test .agent/skills/verify-garia/helpers/keyboard-activation.test.mjs
       - name: Shell scripts
-        run: shellcheck scripts/*.sh
+        run: shellcheck scripts/*.sh .agent/skills/verify-garia/helpers/native-quit .agent/skills/verify-garia/helpers/control-garia .agent/skills/verify-garia/helpers/ux-visual-baselines .agent/skills/formal-verify-garia-schedule/scripts/run-tlc
 
   rust:
     # The release builds on 22.04, so that is where a compile error has to show.
@@ -65,6 +69,20 @@ jobs:
           touch src-tauri/resources/yt-dlp
       - name: Tests
         run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+
+  schedule-model:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Schedule hold model
+        working-directory: .agent/skills/formal-verify-garia-schedule
+        run: |
+          ./scripts/run-tlc passing
+          ./scripts/run-tlc full
 
   advisories:
     runs-on: ubuntu-latest

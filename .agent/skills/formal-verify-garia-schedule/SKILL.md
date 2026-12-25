@@ -16,7 +16,7 @@ This is **not** the behavioral `verify-garia` skill. It does not launch the UI.
 3. **NoStaleHold** — After a scheduler tick, a running download must not still be marked `held`. Harm: Resume races a window/queue opening, `held` sticks, and a later user Pause is mistaken for a scheduler hold and gets Released.
 4. **OverrideStickyWhileGated** — When the tick decides `Overridden` but the download is still not `allowed` (e.g. start time not due), `overridden` must remain set. Harm: clearing overrides whenever the daily window/`open` bit is true forgets a resume of a start-gated row and the next tick Holds it again.
 
-**Baseline of current product code:** properties 1–4 hold under `./scripts/run-tlc full`. Do not weaken the invariants. Do not change product code in a formal-verify / maintain run unless the user asked for a fix.
+**Baseline of current product code:** properties 1–4 hold under `./scripts/run-tlc full`, run from this skill directory. Do not weaken the invariants. Do not change product code in a formal-verify / maintain run unless the user asked for a fix.
 
 ## Tool and why
 
@@ -31,8 +31,9 @@ This is **not** the behavioral `verify-garia` skill. It does not launch the UI.
 | Stop/Start Queue | `src-tauri/src/lib.rs` — `set_queue_stopped_blocking` | `CloseWindow` / `OpenWindow` (+ later `Tick`) |
 | per-download start | `src-tauri/src/lib.rs` — `set_download_start_blocking`, `hold_for_start` (holds after a successful `forcePause`, or after `tellStatus` confirms the row is already `paused`, as an add with a start time is) | `AssignFutureStart`, `StartBecomesDue` |
 | user pause/resume | Frontend/RPC pause & unpause (aria2 status only; does not edit `held`) | `UserPause`, `UserResume` |
+| add while gated | `src-tauri/src/lib.rs` — `aria2_call` pauses and holds a new gid when `run_allowed` is false | Not a model step. The model starts from a gid already in the list. |
 
-**Sync commit:** `2d3d75e77024dac59fa362bdcc9527d7b38580ee` (product files above last confirmed to match this model). Move this forward only after you confirm the model still describes those files at the new commit.
+**Sync commit:** `9b8f7360fc36432c4d772893a61c1ed7c045fccb` (product files above last confirmed to match this model). Move this forward only after you confirm the model still describes those files at the new commit.
 
 ## Bounds and assumptions
 
@@ -59,7 +60,7 @@ Requires network once to fetch `model/tla2tools.jar` (pinned URL inside the scri
 
 ## When the covered code changes
 
-1. Diff `schedule.rs` and the `schedule_tick` / `set_queue_stopped_blocking` / `set_download_start_blocking` regions of `lib.rs` from the sync commit to `HEAD`.
+1. Diff `schedule.rs` and the `schedule_tick` / `set_queue_stopped_blocking` / `set_download_start_blocking` / `hold_for_start` / `aria2_call` / `run_allowed` regions of `lib.rs` from the sync commit to `HEAD`.
 2. Update `Decide` / `Allowed` / `Tick` / environment actions so each step still matches one indivisible step in the code. Names stay from this repo.
 3. Run `./scripts/run-tlc full` and `./scripts/run-tlc passing`.
 4. A new violation of any of props 1–4 is a **bug candidate** (or a deliberate promise change — cite the evidence). Do not weaken the invariant to make TLC pass.
@@ -85,3 +86,4 @@ After any edit to the model or runner, once:
 - UI / mock-RPC / browser-dev proofs (`verify-garia`)
 - Quit vs close, tray, dock, aria2 process lifecycle
 - Concurrent multi-gid ticks, RPC failures, drain/done-action, seeding
+- Adding a download while the queue is stopped or the daily window is shut. `aria2_call` pauses and holds that gid before any tick. Clearing a start time in `set_download_start_blocking` can unpause and release without a tick.
