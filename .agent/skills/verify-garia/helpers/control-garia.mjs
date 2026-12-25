@@ -469,6 +469,20 @@ async function cmdDoctor() {
   if (!report.ok) process.exit(2);
 }
 
+async function cmdStopMock() {
+  const state = readState();
+  if (!state?.mockPid) die("No launched instance. Run launch first.", 2);
+  await killPid(state.mockPid);
+  const report = {
+    ok: !alive(state.mockPid),
+    stopped: "mock",
+    mockPid: state.mockPid,
+    mockAlive: alive(state.mockPid),
+  };
+  console.log(JSON.stringify(report, null, 2));
+  if (!report.ok) process.exit(2);
+}
+
 async function cmdCleanup({ quiet = false } = {}) {
   const state = readState();
   if (!state) {
@@ -500,7 +514,9 @@ async function cmdCleanup({ quiet = false } = {}) {
 async function withPage(fn) {
   const state = readState();
   if (!state?.uiUrl || !state?.cdpUrl) die("No launched instance. Run launch + doctor first.");
-  if (!alive(state.uiPid) || !alive(state.mockPid) || !alive(state.chromePid)) {
+  // The mock may be stopped on purpose to prove the unavailable-engine state.
+  // UI and Chromium still have to be the processes this run launched.
+  if (!alive(state.uiPid) || !alive(state.chromePid)) {
     die("Instance processes are not alive. Run doctor, then relaunch if needed.");
   }
   const { browser, page } = await connectPage(state);
@@ -632,10 +648,20 @@ async function cmdBrowser(argv) {
         });
       }
       await page.goto(state.uiUrl, { waitUntil: "domcontentloaded" });
-      await page.waitForFunction(
-        () => (document.getElementById("conn-text")?.textContent || "").includes("aria2 ·"),
-        { timeout: 15000 },
-      );
+      // A stopped mock cannot reach `aria2 ·`. Returning as soon as the
+      // connection label exists lets the unavailable-engine recipe sample
+      // the startup window. A live mock still waits for a real connection.
+      if (alive(state.mockPid)) {
+        await page.waitForFunction(
+          () => (document.getElementById("conn-text")?.textContent || "").includes("aria2 ·"),
+          { timeout: 15000 },
+        );
+      } else {
+        await page.waitForFunction(
+          () => Boolean(document.getElementById("conn-text")?.textContent),
+          { timeout: 5000 },
+        );
+      }
       console.log(JSON.stringify({ ok: true, action: "reload", url: page.url() }, null, 2));
     });
     return;
@@ -887,6 +913,7 @@ async function main() {
 Commands:
   launch              Start mock RPC + static UI + persistent Chromium (CDP)
   doctor              Read-only health check for the instance we launched
+  stop-mock           Stop only the mock RPC this helper started
   cleanup             Stop only the processes this helper started (keeps evidence/)
   browser <sub> ...   Drive the shared Chromium page (state persists across calls)
   rpc <method> [json] Call aria2 JSON-RPC on the mock
@@ -903,6 +930,7 @@ Environment:
 
   if (cmd === "launch") return cmdLaunch();
   if (cmd === "doctor") return cmdDoctor();
+  if (cmd === "stop-mock") return cmdStopMock();
   if (cmd === "cleanup") return cmdCleanup();
   if (cmd === "browser") return cmdBrowser(rest);
   if (cmd === "rpc") return cmdRpc(rest);

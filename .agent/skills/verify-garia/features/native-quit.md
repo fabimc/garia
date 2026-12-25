@@ -25,15 +25,16 @@ Preconditions:
 
 - **All three paths.** From `.agent/skills/verify-garia/`, run `./helpers/native-quit`. Exit 0 means every mode logged `RESULT … garia=exited aria2c=gone`. Logs and screenshots land in `evidence/native-quit/`.
 - **Menu Quit.** `./helpers/native-quit menu-click` clicks **Garia** in the menu bar, then Quit. `menu-click-02-garia-menu-open.png` shows Quit enabled with `Ctrl+Q`; `menu-click.log` ends with `garia=exited aria2c=gone`.
-- **Ctrl+Q.** `./helpers/native-quit ctrl-q` dismisses the Welcome sheet and presses Ctrl+Q; `ctrl-q.log` ends with `garia=exited aria2c=gone`.
+- **Ctrl+Q.** `./helpers/native-quit ctrl-q` presses Ctrl+Q after the helper dismisses the Welcome sheet. `ctrl-q.log` ends with `garia=exited aria2c=gone`.
 - **Tray Quit.** `./helpers/native-quit tray-quit` finds the tray's `com.canonical.dbusmenu` object on Garia's D-Bus connection and sends `Event <Quit id> clicked`, the same call a tray host makes. `tray-quit.menu-labels.txt` lists the tray items; `tray-quit.log` ends with `garia=exited aria2c=gone`.
 - **Compare a build.** `--bin PATH --out DIR` runs another binary (for example a copy of a pre-fix build kept beside `garia` so it finds `aria2c`) into a separate folder.
 
 ## Gotchas
 
-- Clicks use screen coordinates of the 1100×750 main window placed at 0,0 under xfwm4's title bar. A changed window size, Welcome sheet layout, or app-menu length moves them; check `*-01-launched.png` and `menu-click-02-garia-menu-open.png` first when a run fails.
+- Clicks use screen coordinates of the 1100×720 main window placed at 0,0 under xfwm4's title bar. A changed window size, Welcome sheet layout, or app-menu length moves them; check `*-01-launched.png` and `menu-click-02-garia-menu-open.png` first when a run fails.
+- Every mode clicks Continue on the Welcome sheet before the Quit action.
 - `xdotool search` returns xfwm4's frame window, so `mousemove --window` offsets are off by the title bar. Keep screen coordinates.
 - Keyboard navigation inside the open GTK menu (`End`, `Return`) is unreliable under xdotool; the menu recipe clicks.
-- A copied binary must sit next to an `aria2c` sidecar, or Garia starts without an engine and `aria2c=none` is logged.
+- Garia looks for `aria2c` beside the binary, then on `PATH` and in the usual system folders. `aria2c=none` means none of those existed.
 - Closing the window is not Quit: it hides Garia and leaves aria2c running by design.
 - Xvfb proof is GTK/X11. Wayland compositors (Hyprland/Omarchy) and a real tray host still need a check on that machine.

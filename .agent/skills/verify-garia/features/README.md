@@ -41,11 +41,11 @@ Keep implementation details out of the map. Name only user paths, stable handles
 
 ## Features
 
-- [Browse the download library](./browse-library.md) covers sidebar filters, the seeded list, and connection status.
+- [Browse the download library](./browse-library.md) covers sidebar filters, the seeded list, connection status, and the unavailable-engine screen.
 - [Add a download](./add-download.md) covers opening Add download, submitting a URL, and seeing the new row.
-- [Pause and resume](./pause-resume.md) covers pausing an active row from the row action group.
+- [Pause and resume](./pause-resume.md) covers pausing and resuming a row, and the speed shown after pause.
 - [Download details](./download-detail.md) covers opening the detail inspector from a row name.
-- [Filter by name](./filter-by-name.md) covers the in-list name search box.
+- [Filter by name](./filter-by-name.md) covers the header search box, including file names and tags.
 - [Keyboard-first download journey](./keyboard-journey.md) covers adding, filtering, pausing/resuming, row controls, the keyboard row menu (including short windows), details, Help, and Escape order.
 - [Large-library scale](./large-list-scale.md) covers rendering, filtering, selecting, and restoring lists with hundreds of rows.
 - [Linux / Omarchy first-run setup](./first-run-omarchy.md) covers the setup checklist, Help and Settings links, and Chromium guidance.

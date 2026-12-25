@@ -11,7 +11,9 @@ Download details lets a user open a docked inspector for one download to inspect
 ## How to get to it (user POV)
 
 - Choose the download name on a row in the list.
-- Use the row context menu Details item when present.
+- Right-click a row, then choose Details.
+- Select a row and press Ctrl+I, or choose the Inspector button. Ctrl+I closes the inspector when it is already open.
+- Press Escape, or choose the inspector Close button, to dismiss it.
 
 ## Driving it with control-garia
 
@@ -26,6 +28,7 @@ Preconditions:
 
 ## Gotchas
 
-- Click `.dl-name` to open the inspector (Enter, double-click, and Ctrl+I also open it). Row chrome alone only selects.
-- Torrent inspector tabs isolate Files / Peers / Trackers. Assert the title first, then the active tab’s panel if the journey requires it.
-- `Show in Finder` / reveal needs Tauri and is unverified in browser-dev.
+- Click `.dl-name` to open the inspector. Enter and double-click also open it. Ctrl+I toggles it only when a row is selected. Row chrome alone only selects.
+- Torrent parts use Files, Peers, and Trackers buttons with `aria-pressed`, not ARIA tabs. Assert the title first, then `[data-detail-tab][aria-pressed="true"]` if the journey needs the active panel.
+- The inspector button label is `Show in folder`. Browser-dev shows that button when the row has bytes on disk. Opening the folder still needs Tauri and stays unverified here.
+- The Close control is `#detail-close`, with accessible name `Close inspector`.
