@@ -1235,14 +1235,37 @@ async fn preview_state(path: String, ready_bytes: u64) -> Result<PreviewState, S
 /// The daily window alone. The status bar names this; `run_allowed` is the
 /// gate that also honours a stopped queue.
 fn window_open(settings: &tauri::State<SettingsState>) -> bool {
-    settings
-        .current
-        .lock()
-        .map(|s| {
-            !s.schedule_enabled
-                || schedule::open_at(s.schedule_start, s.schedule_end, schedule::minutes_now())
-        })
-        .unwrap_or(true)
+    settings.current.lock().map(|s| in_window(&s)).unwrap_or(true)
+}
+
+fn in_window(settings: &Settings) -> bool {
+    !settings.schedule_enabled
+        || schedule::open_at(settings.schedule_start, settings.schedule_end, schedule::minutes_now())
+}
+
+/// A tick can only pause what aria2 is already running. At launch that is too
+/// late: offline, every download in a stopped queue is tried and fails before
+/// the first tick. So they are paused in the file aria2 starts from.
+fn hold_before_start(session: &Path, sched: &schedule::Schedule, settings: &Settings) {
+    let Ok(text) = fs::read_to_string(session) else {
+        return;
+    };
+    let open = in_window(settings) && !settings.queue_stopped;
+    let starts = sched.snapshot().starts;
+    let now = schedule::epoch_now();
+    let (next, held) = schedule::pause_in_session(&text, |gid| {
+        schedule::allowed(gid, open, &starts, now)
+    });
+    if held.is_empty() {
+        return;
+    }
+    // Noted first: a download paused with no note would stay paused for good.
+    // A note with no pause would read as the user having pressed Resume.
+    sched.reconcile(&held, &[], &[], &Default::default());
+    if let Err(e) = private_file::write(session, next) {
+        eprintln!("[garia] Could not hold the queue in {}: {e}", session.display());
+        sched.reconcile(&[], &held, &[], &Default::default());
+    }
 }
 
 /// The one answer to "may downloads run right now". Everything that asks —
@@ -4279,6 +4302,8 @@ pub fn run() {
                 random_secret()
             };
             let session = session_path(&dir);
+            let sched = schedule::Schedule::new(schedule::state_file(&dir));
+            hold_before_start(&session, &sched, &settings);
             let port = pick_port(reaped_orphan);
             let child = spawn_aria2(port, &secret, &session, &netrc_file, &settings);
 
@@ -4343,7 +4368,7 @@ pub fn run() {
             app.manage(TorrentQueue {
                 pending: Mutex::new(Vec::new()),
             });
-            app.manage(schedule::Schedule::new(schedule::state_file(&dir)));
+            app.manage(sched);
             app.manage(history::History::load(dir.join("history.json")));
             app.manage(DrainWatch {
                 seen_work: Mutex::new(false),
