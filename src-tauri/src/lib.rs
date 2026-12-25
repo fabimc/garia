@@ -771,7 +771,7 @@ fn read_settings(file: &Path) -> Settings {
 /// prepended to the params of every call, per aria2's RPC spec.
 fn random_secret() -> String {
     let mut buf = [0u8; 16];
-    getrandom::getrandom(&mut buf).expect("failed to generate an RPC secret");
+    getrandom::fill(&mut buf).expect("failed to generate an RPC secret");
     buf.iter().map(|b| format!("{b:02x}")).collect()
 }
 
@@ -905,10 +905,14 @@ fn remote_info(aria2: tauri::State<Aria2>, settings: tauri::State<SettingsState>
 fn rpc_agent() -> &'static ureq::Agent {
     static AGENT: OnceLock<ureq::Agent> = OnceLock::new();
     AGENT.get_or_init(|| {
-        ureq::AgentBuilder::new()
-            .timeout_connect(Duration::from_secs(2))
-            .timeout(Duration::from_secs(30))
+        ureq::Agent::config_builder()
+            .timeout_connect(Some(Duration::from_secs(2)))
+            .timeout_global(Some(Duration::from_secs(30)))
+            // Otherwise ureq reads `http_proxy` and friends, and would send
+            // the secret and the whole list through the user's proxy.
+            .proxy(None)
             .build()
+            .new_agent()
     })
 }
 
@@ -956,11 +960,14 @@ fn aria2_request(
     });
 
     rpc_agent()
-        .post(&format!("http://127.0.0.1:{port}/jsonrpc"))
-        .set("Content-Type", "application/json")
+        .post(format!("http://127.0.0.1:{port}/jsonrpc"))
         .send_json(body)
         .map_err(|e| format!("aria2 request failed: {e}"))?
-        .into_json::<serde_json::Value>()
+        .into_body()
+        .with_config()
+        // ureq stops at 10 MB, and a long list with its files is more.
+        .limit(u64::MAX)
+        .read_json::<serde_json::Value>()
         .map_err(|e| format!("aria2 invalid response: {e}"))
 }
 
@@ -5197,6 +5204,32 @@ mod tests {
             .unwrap_err()
             .contains("could not read"));
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_answer_longer_than_ten_megabytes_is_read_whole() {
+        use std::io::{Read, Write};
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = server.local_addr().unwrap().port();
+        let long = 11 * 1024 * 1024;
+        let answering = std::thread::spawn(move || {
+            let (mut socket, _) = server.accept().unwrap();
+            let mut asked = Vec::new();
+            let mut chunk = [0; 4096];
+            while !asked.ends_with(b"}") {
+                let n = socket.read(&mut chunk).unwrap();
+                asked.extend_from_slice(&chunk[..n]);
+            }
+            let body = format!(r#"{{"result":"{}"}}"#, "x".repeat(long));
+            write!(socket, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{body}", body.len())
+                .unwrap();
+            String::from_utf8(asked).unwrap().to_ascii_lowercase()
+        });
+        let answer = aria2_request(port, "abc", "aria2.getVersion", serde_json::Value::Null);
+        assert_eq!(answer.unwrap()["result"].as_str().unwrap().len(), long);
+        let asked = answering.join().unwrap();
+        assert!(asked.contains("content-type: application/json"));
+        assert!(asked.contains("token:abc"));
     }
 
     #[test]
