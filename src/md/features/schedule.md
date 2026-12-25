@@ -5,6 +5,7 @@ Two clocks and one verb. Enforced in Rust (`schedule.rs`), not only in the front
 ## Why Rust owns it
 
 aria2 resumes unfinished downloads from the session file before the webview paints. A shut window at 09:00 must already be shut by something that runs earlier than JavaScript. aria2 is often not listening at the first look, so Garia looks again within a moment, not a tick (15 s) later.
+- Even that is too late at launch: offline, a whole stopped queue is tried and fails first. So `hold_before_start` pauses, in the session file, each download that may not run, before aria2 starts.
 
 ## A tick sees everything or does nothing
 

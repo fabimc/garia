@@ -83,6 +83,7 @@ aria2 keeps stopped downloads in memory only. Its session file holds unfinished 
 - Open download folder opens the configured directory itself (not its parent) through the `open_folder` command. A missing folder is reported.
 - An empty view offers one primary action, and only one it can run here.
 - Enter and Space activate a focused row control, not the selected row's keyboard shortcut. When the list or row has focus, those keys still open details and toggle pause.
+- When the order of the list changes, the row with focus does not leave the page. The other rows move around it. If it moved, it would lose focus, and a Space key held down on its button would do nothing.
 
 ## Columns and detail
 

@@ -771,7 +771,7 @@ fn read_settings(file: &Path) -> Settings {
 /// prepended to the params of every call, per aria2's RPC spec.
 fn random_secret() -> String {
     let mut buf = [0u8; 16];
-    getrandom::getrandom(&mut buf).expect("failed to generate an RPC secret");
+    getrandom::fill(&mut buf).expect("failed to generate an RPC secret");
     buf.iter().map(|b| format!("{b:02x}")).collect()
 }
 
@@ -905,10 +905,14 @@ fn remote_info(aria2: tauri::State<Aria2>, settings: tauri::State<SettingsState>
 fn rpc_agent() -> &'static ureq::Agent {
     static AGENT: OnceLock<ureq::Agent> = OnceLock::new();
     AGENT.get_or_init(|| {
-        ureq::AgentBuilder::new()
-            .timeout_connect(Duration::from_secs(2))
-            .timeout(Duration::from_secs(30))
+        ureq::Agent::config_builder()
+            .timeout_connect(Some(Duration::from_secs(2)))
+            .timeout_global(Some(Duration::from_secs(30)))
+            // Otherwise ureq reads `http_proxy` and friends, and would send
+            // the secret and the whole list through the user's proxy.
+            .proxy(None)
             .build()
+            .new_agent()
     })
 }
 
@@ -956,11 +960,14 @@ fn aria2_request(
     });
 
     rpc_agent()
-        .post(&format!("http://127.0.0.1:{port}/jsonrpc"))
-        .set("Content-Type", "application/json")
+        .post(format!("http://127.0.0.1:{port}/jsonrpc"))
         .send_json(body)
         .map_err(|e| format!("aria2 request failed: {e}"))?
-        .into_json::<serde_json::Value>()
+        .into_body()
+        .with_config()
+        // ureq stops at 10 MB, and a long list with its files is more.
+        .limit(u64::MAX)
+        .read_json::<serde_json::Value>()
         .map_err(|e| format!("aria2 invalid response: {e}"))
 }
 
@@ -1228,14 +1235,37 @@ async fn preview_state(path: String, ready_bytes: u64) -> Result<PreviewState, S
 /// The daily window alone. The status bar names this; `run_allowed` is the
 /// gate that also honours a stopped queue.
 fn window_open(settings: &tauri::State<SettingsState>) -> bool {
-    settings
-        .current
-        .lock()
-        .map(|s| {
-            !s.schedule_enabled
-                || schedule::open_at(s.schedule_start, s.schedule_end, schedule::minutes_now())
-        })
-        .unwrap_or(true)
+    settings.current.lock().map(|s| in_window(&s)).unwrap_or(true)
+}
+
+fn in_window(settings: &Settings) -> bool {
+    !settings.schedule_enabled
+        || schedule::open_at(settings.schedule_start, settings.schedule_end, schedule::minutes_now())
+}
+
+/// A tick can only pause what aria2 is already running. At launch that is too
+/// late: offline, every download in a stopped queue is tried and fails before
+/// the first tick. So they are paused in the file aria2 starts from.
+fn hold_before_start(session: &Path, sched: &schedule::Schedule, settings: &Settings) {
+    let Ok(text) = fs::read_to_string(session) else {
+        return;
+    };
+    let open = in_window(settings) && !settings.queue_stopped;
+    let starts = sched.snapshot().starts;
+    let now = schedule::epoch_now();
+    let (next, held) = schedule::pause_in_session(&text, |gid| {
+        schedule::allowed(gid, open, &starts, now)
+    });
+    if held.is_empty() {
+        return;
+    }
+    // Noted first: a download paused with no note would stay paused for good.
+    // A note with no pause would read as the user having pressed Resume.
+    sched.reconcile(&held, &[], &[], &Default::default());
+    if let Err(e) = private_file::write(session, next) {
+        eprintln!("[garia] Could not hold the queue in {}: {e}", session.display());
+        sched.reconcile(&[], &held, &[], &Default::default());
+    }
 }
 
 /// The one answer to "may downloads run right now". Everything that asks —
@@ -4272,6 +4302,8 @@ pub fn run() {
                 random_secret()
             };
             let session = session_path(&dir);
+            let sched = schedule::Schedule::new(schedule::state_file(&dir));
+            hold_before_start(&session, &sched, &settings);
             let port = pick_port(reaped_orphan);
             let child = spawn_aria2(port, &secret, &session, &netrc_file, &settings);
 
@@ -4336,7 +4368,7 @@ pub fn run() {
             app.manage(TorrentQueue {
                 pending: Mutex::new(Vec::new()),
             });
-            app.manage(schedule::Schedule::new(schedule::state_file(&dir)));
+            app.manage(sched);
             app.manage(history::History::load(dir.join("history.json")));
             app.manage(DrainWatch {
                 seen_work: Mutex::new(false),
@@ -5197,6 +5229,32 @@ mod tests {
             .unwrap_err()
             .contains("could not read"));
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_answer_longer_than_ten_megabytes_is_read_whole() {
+        use std::io::{Read, Write};
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = server.local_addr().unwrap().port();
+        let long = 11 * 1024 * 1024;
+        let answering = std::thread::spawn(move || {
+            let (mut socket, _) = server.accept().unwrap();
+            let mut asked = Vec::new();
+            let mut chunk = [0; 4096];
+            while !asked.ends_with(b"}") {
+                let n = socket.read(&mut chunk).unwrap();
+                asked.extend_from_slice(&chunk[..n]);
+            }
+            let body = format!(r#"{{"result":"{}"}}"#, "x".repeat(long));
+            write!(socket, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{body}", body.len())
+                .unwrap();
+            String::from_utf8(asked).unwrap().to_ascii_lowercase()
+        });
+        let answer = aria2_request(port, "abc", "aria2.getVersion", serde_json::Value::Null);
+        assert_eq!(answer.unwrap()["result"].as_str().unwrap().len(), long);
+        let asked = answering.join().unwrap();
+        assert!(asked.contains("content-type: application/json"));
+        assert!(asked.contains("token:abc"));
     }
 
     #[test]

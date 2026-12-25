@@ -32,8 +32,9 @@ This is **not** the behavioral `verify-garia` skill. It does not launch the UI.
 | per-download start | `src-tauri/src/lib.rs` — `set_download_start_blocking`, `hold_for_start` (holds after a successful `forcePause`, or after `tellStatus` confirms the row is already `paused`, as an add with a start time is) | `AssignFutureStart`, `StartBecomesDue` |
 | user pause/resume | Frontend/RPC pause & unpause (aria2 status only; does not edit `held`) | `UserPause`, `UserResume` |
 | add while gated | `src-tauri/src/lib.rs` — `aria2_call` pauses and holds a new gid when `run_allowed` is false | Not a model step. The model starts from a gid already in the list. |
+| launch while gated | `src-tauri/src/lib.rs` — `hold_before_start` pauses and holds, in the session file, each gid that may not run, before aria2 starts | Not a model step. The model starts after launch, and `held` with `paused` is a state it already covers. |
 
-**Sync commit:** `9b8f7360fc36432c4d772893a61c1ed7c045fccb` (product files above last confirmed to match this model). Move this forward only after you confirm the model still describes those files at the new commit.
+**Sync commit:** `487548524cc8b611a141b5ae60f20d2a2910c396` (product files above last confirmed to match this model). Move this forward only after you confirm the model still describes those files at the new commit.
 
 ## Bounds and assumptions
 
@@ -60,7 +61,7 @@ Requires network once to fetch `model/tla2tools.jar` (pinned URL inside the scri
 
 ## When the covered code changes
 
-1. Diff `schedule.rs` and the `schedule_tick` / `set_queue_stopped_blocking` / `set_download_start_blocking` / `hold_for_start` / `aria2_call` / `run_allowed` regions of `lib.rs` from the sync commit to `HEAD`.
+1. Diff `schedule.rs` and the `schedule_tick` / `set_queue_stopped_blocking` / `set_download_start_blocking` / `hold_for_start` / `aria2_call` / `run_allowed` / `hold_before_start` regions of `lib.rs` from the sync commit to `HEAD`.
 2. Update `Decide` / `Allowed` / `Tick` / environment actions so each step still matches one indivisible step in the code. Names stay from this repo.
 3. Run `./scripts/run-tlc full` and `./scripts/run-tlc passing`.
 4. A new violation of any of props 1–4 is a **bug candidate** (or a deliberate promise change — cite the evidence). Do not weaken the invariant to make TLC pass.

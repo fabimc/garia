@@ -181,6 +181,36 @@ impl Schedule {
     }
 }
 
+/// The session file with every download that may not run now paused, and the
+/// gids that this paused. One the user had paused is not among them: it is not
+/// Garia's to start again. aria2 leaves seeding torrents out of this file.
+pub fn pause_in_session(text: &str, may_run: impl Fn(&str) -> bool) -> (String, Vec<String>) {
+    let mut out = String::with_capacity(text.len());
+    let mut held = Vec::new();
+    let mut lines = text.lines().peekable();
+    while let Some(uris) = lines.next() {
+        out.push_str(uris);
+        out.push('\n');
+        let mut gid = None;
+        let mut paused = false;
+        // A download is its URIs on one line, then its options, indented.
+        while let Some(option) = lines.next_if(|l| l.starts_with([' ', '\t'])) {
+            out.push_str(option);
+            out.push('\n');
+            match option.trim().split_once('=') {
+                Some(("gid", value)) => gid = Some(value),
+                Some(("pause", value)) => paused = value == "true",
+                _ => {}
+            }
+        }
+        if let Some(gid) = gid.filter(|gid| !paused && !may_run(gid)) {
+            out.push_str(" pause=true\n");
+            held.push(gid.to_string());
+        }
+    }
+    (out, held)
+}
+
 /// Every download aria2 has, asked for in one batch. aria2 answers a batch in
 /// one go, so a download that moves from one list to the next is still in
 /// exactly one of them. Asked list by list, or page by page, it could be in
@@ -507,6 +537,23 @@ mod tests {
         let answer = serde_json::json!({ "result": [[active], { "code": 1 }, [[]]] });
         assert!(read_lists(&answer).is_none());
         assert!(read_lists(&serde_json::json!({ "error": {} })).is_none());
+    }
+
+    #[test]
+    fn only_downloads_that_may_not_run_are_paused_in_the_session() {
+        let session = "http://a/1\thttp://b/1\n gid=one\n dir=/tmp\n\
+                       http://a/2\n gid=two\n pause=true\n dir=/tmp\n\
+                       http://a/3\n gid=three\n out=x=pause=true\n";
+        let (next, held) = pause_in_session(session, |gid| gid == "three");
+        assert_eq!(held, ["one"]);
+        assert_eq!(
+            next,
+            session.replacen(" dir=/tmp\n", " dir=/tmp\n pause=true\n", 1)
+        );
+        assert_eq!(pause_in_session(session, |_| true), (session.to_string(), vec![]));
+        let (_, held) = pause_in_session(session, |_| false);
+        assert_eq!(held, ["one", "three"]);
+        assert_eq!(pause_in_session("", |_| false), (String::new(), vec![]));
     }
 
     #[test]
