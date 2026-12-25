@@ -36,6 +36,25 @@ test("row controls own Enter and Space without changing list shortcuts", { timeo
       assert.equal(await page.locator("#detail-pane").evaluate((el) => el.classList.contains("hidden")), true);
     }
 
+    // The list is put in a new order while the key is down.
+    const held = other.locator('[data-action="stop"], [data-action="resume"]').first();
+    const was = await other.getAttribute("data-status");
+    await held.focus();
+    await page.keyboard.down("Space");
+    await page.evaluate(() => {
+      const row = document.querySelector('.dl-item[data-gid="aaaa2222"]');
+      row.querySelector('[data-action="stop"]').click();
+    });
+    await page.waitForFunction(() => {
+      const row = document.querySelector('.dl-item[data-gid="aaaa2222"]');
+      const above = (el) => { while (el && !el.classList.contains("dl-section")) el = el.previousElementSibling; return el; };
+      return row.dataset.status === "paused" && above(row)?.dataset.section === "paused";
+    });
+    assert.equal(await held.evaluate((el) => el === document.activeElement), true, "focus stays on the button");
+    await page.keyboard.up("Space");
+    await page.waitForFunction((before) =>
+      document.querySelector('.dl-item[data-gid="bbbb1111"]').dataset.status !== before, was);
+
     for (const [key, gid] of [["Enter", "cccc4444"], ["Space", "cccc5555"]]) {
       const request = page.waitForRequest((req) => {
         try { return req.postDataJSON()?.method === "aria2.addUri"; } catch { return false; }

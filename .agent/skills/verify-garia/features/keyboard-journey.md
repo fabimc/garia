@@ -7,7 +7,7 @@ The keyboard path covers adding a URL, filtering the library, pausing and resumi
 - `keyboard-add` opens Add download, submits a URL, and shows its row.
 - `keyboard-filter` moves among sidebar filters with arrow keys and applies one with Enter.
 - `keyboard-pause-resume` pauses and resumes the selected row with Space while preserving focus.
-- `keyboard-row-controls` activates a focused row button (Retry, Pause/Resume, Show in folder, Delete, the name) with Enter or Space instead of running the list shortcut on the selection.
+- `keyboard-row-controls` activates a focused row button (Retry, Pause/Resume, Show in folder, Delete, the name) with Enter or Space instead of running the list shortcut on the selection. Focus stays on the button when the list changes order, also while the key is down.
 - `keyboard-delete` removes a queued row with the keyboard and leaves no false error when aria2 has no result to purge.
 - `keyboard-inspector` opens details with Ctrl+I.
 - `keyboard-row-menu` opens the focused row's context menu with Shift+F10 or the Menu key.

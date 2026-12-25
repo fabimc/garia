@@ -5236,10 +5236,15 @@ async function poll(listEl) {
       const current = [...listEl.children];
       if (!reorderHold &&
           (current.length !== desired.length || desired.some((n, i) => current[i] !== n))) {
-        const frag = document.createDocumentFragment();
-        for (const node of desired) frag.appendChild(node);
-        listEl.textContent = "";   // drops headers for groups that no longer exist
-        listEl.appendChild(frag);
+        // A node that is moved loses focus, and a Space key that is down on it
+        // does nothing when it comes up. So the row with focus stays, and the
+        // others are put around it.
+        const kept = desired.findIndex((n) => n.contains(document.activeElement));
+        for (const node of current) {
+          if (node !== desired[kept]) node.remove();   // and headers of empty groups
+        }
+        listEl.prepend(...desired.slice(0, Math.max(kept, 0)));
+        listEl.append(...desired.slice(kept + 1));
         filterDirty = true;
       }
 
