@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">Garia miner head</title>
+  <path fill="#f2c94c" d="M25 47c0-22 16-36 39-36s39 14 39 36H25Z"/>
+  <path fill="#e6a92e" d="M25 38h78v9H25z"/>
+  <path fill="#f2c94c" d="M16 45h96v11H16z"/>
+  <path fill="#f2b27f" d="M32 54h64v25c0 17-13 29-32 29S32 96 32 79V54Z"/>
+  <path fill="#332b32" d="M32 75c8 5 17 7 32 7s24-2 32-7v7c0 18-13 32-32 37-19-5-32-19-32-37v-7Z"/>
+  <path fill="#332b32" d="M43 65h9v6h-9zm33 0h9v6h-9z"/>
+  <path fill="#d8845c" d="m61 69-4 12h14l-4-12z"/>
+  <path fill="#f2b27f" d="M54 91c3 3 6 4 10 4s7-1 10-4c-2 5-6 7-10 7s-8-2-10-7Z"/>
+</svg>
