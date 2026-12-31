@@ -28,7 +28,7 @@ The PR has been open since 2026-11-10 with no human review. Omarchy does not bui
 
 ## Milestone 1: a release worth packaging (0.5.1)
 
-In this repository.
+In this repository. **Status, 2026-12-31:** steps 1 to 4 are done on `claude/practical-turing-ne6zrw` and pass the unit tests and a native run under Xvfb. Still to do: merge, step 5, and a check on a real Omarchy session.
 
 1. **Clear the advisories.** `cargo update -p zbus@5.19.0 -p zbus@6.8.0 -p zvariant@5.15.1` resolves to 5.19.2, 6.12.0 and 5.15.2, which are the patched versions (checked with `--dry-run`, not yet built).
 2. **Turn the updater off when a package manager owns the install.** Offer in-app updates only when `$APPIMAGE` is set. Otherwise skip the launch check, and have the menu item say that updates come from the system. Nothing is lost for `.deb` users: no release has published a `latest.json`, so the check has never worked.
@@ -91,8 +91,8 @@ Keep the AUR package as the Omarchy install path. Milestones 1 and 2 are worth d
 
 ## Decisions for the maintainer
 
-1. **Theme following** reverses the README's stated non-goal. Recommended: yes. It is the clearest answer to "why Omarchy".
-2. **AUR** reverses the decision in #112. Recommended: yes, as soon as milestone 2 is done.
+1. **Theme following** reverses the README's stated non-goal. Agreed 2026-12-31.
+2. **AUR** reverses the decision in #112. Agreed 2026-12-31: publish once milestone 2 is done.
 3. **aarch64** before or after asking for review. Recommended: after.
 
 ## Not verified
