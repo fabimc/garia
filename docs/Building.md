@@ -46,13 +46,22 @@ npm run tauri build
 
 The build produces an AppImage and a `.deb` under `src-tauri/target/release/bundle/appimage/` and `src-tauri/target/release/bundle/deb/`. Prefer the `.deb` when you want the package manager to register `garia://`, magnet, and `.torrent` associations; the AppImage is the portable single-file option. Releases also include `garia-<version>-linux-x86_64.tar.gz` for Arch-based distributions.
 
-The Tauri icon set uses the PNG files under `src-tauri/icons/`. To regenerate them from the master artwork:
+The transparent master artwork is `app-icon.svg`. After changing it, regenerate the tracked PNG icons for the app, desktop, extension, and website:
 
 ```sh
-npx tauri icon app-icon.png
+icons="$(mktemp -d)"
+npx tauri icon app-icon.svg --output "$icons/sizes" --png 16 --png 32 --png 48 --png 64 --png 96 --png 128 --png 512 --png 1024
+npx tauri icon app-icon.svg --output "$icons/tauri"
+cp "$icons/sizes/1024x1024.png" app-icon.png
+cp "$icons/sizes/96x96.png" src/assets/logo.png
+for file in src-tauri/icons/*.png; do cp "$icons/tauri/${file##*/}" "$file"; done
+for size in 16 32 48 128; do cp "$icons/sizes/${size}x${size}.png" "extensions/garia/icons/$size.png"; done
+for size in 16 32 64; do cp "$icons/sizes/${size}x${size}.png" "site/assets/favicon-$size.png"; done
+cp "$icons/sizes/512x512.png" site/assets/icon-512.png
+rm -rf "$icons"
 ```
 
-Keep the tracked files under `src-tauri/icons/`; the CLI may also emit platform assets that are not used by Garia.
+Only the tracked PNG files under `src-tauri/icons/` are needed; the CLI also emits platform assets that are not used by Garia.
 
 A release build can create updater artifacts when `TAURI_SIGNING_PRIVATE_KEY` is configured:
 

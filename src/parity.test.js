@@ -1916,3 +1916,29 @@ test("every view's own columns fit the list, down to the narrowest window", () =
   // One more column than fits is shown and scrolls; it does not hide the rest.
   assert.equal(densityFor(826, [...views.all, "source", "category"], views.all, false), 0);
 });
+
+test("logo icons have matching sizes, transparency, and shared artwork", () => {
+  const groups = [
+    [16, "extensions/garia/icons/16.png", "site/assets/favicon-16.png"],
+    [32, "extensions/garia/icons/32.png", "site/assets/favicon-32.png", "src-tauri/icons/32x32.png"],
+    [48, "extensions/garia/icons/48.png"],
+    [64, "site/assets/favicon-64.png"],
+    [96, "src/assets/logo.png"],
+    [128, "extensions/garia/icons/128.png", "src-tauri/icons/128x128.png"],
+    [256, "src-tauri/icons/128x128@2x.png"],
+    [512, "site/assets/icon-512.png", "src-tauri/icons/icon.png"],
+    [1024, "app-icon.png"],
+    ...[30, 44, 71, 89, 107, 142, 150, 284, 310].map((size) =>
+      [size, `src-tauri/icons/Square${size}x${size}Logo.png`]),
+    [50, "src-tauri/icons/StoreLogo.png"],
+  ];
+  for (const [size, ...paths] of groups) {
+    const images = paths.map((path) => readFileSync(new URL(`../${path}`, import.meta.url)));
+    for (const image of images) {
+      assert.equal(image.readUInt32BE(16), size);
+      assert.equal(image.readUInt32BE(20), size);
+      assert.equal(image[25], 6, "PNG must have an alpha channel");
+      assert.deepEqual(image, images[0]);
+    }
+  }
+});

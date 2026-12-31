@@ -24,6 +24,7 @@ Garia is a Linux download manager. It wraps [aria2](https://aria2.github.io/) in
 ## Rules
 
 - Change `src/md` first to capture intent, then change code and tests.
+- The transparent miner-head artwork in `app-icon.svg` is the source for app, desktop, extension, and website icons. Keep generated sizes in sync.
 - Keep high signal: capture decisions and traps, omit the obvious.
 - Use Simplified Technical English in these files.
 - Link formal docs under `docs/` when needed; do not move them into `src/md`.
