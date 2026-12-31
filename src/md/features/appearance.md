@@ -1,0 +1,24 @@
+# Feature: Appearance
+
+- Garia has its own light and dark palettes (`src/styles.css`) and follows the system preference.
+- On Omarchy, Garia follows the current theme instead, live, in both windows. No setting: a theme there is a choice for the whole desktop.
+
+## Omarchy theme
+
+- The palette is `~/.local/state/omarchy/current/theme/colors.toml`. Garia only reads it. It never writes to Omarchy's files.
+- A theme can come from any git repository. So Rust passes on only `#rrggbb` values; nothing else from the file reaches the page.
+- Omarchy replaces the `theme` folder on a switch. So watch its parent, `current`, not the file. Do not poll.
+- During a switch the folder is missing for a moment. Read after a short pause, or the window flashes Garia's own colors.
+- No file, or a file without a background, foreground, and accent: Garia's own palette.
+
+## Contrast
+
+- Theme colors are made for terminals. Many are too weak for small text (Catppuccin Latte's yellow is 2.4:1 on its background).
+- `src/theme.js` keeps the hue and moves a text color toward black or white until it has 4.5:1 on every surface it sits on, the selected row included.
+- Light or dark comes from the colors, not from the theme's `mode`. Omiga Workbench says light and writes white on blue.
+- `--on-accent` is on the accent and on the danger fill, so both fills must work with it.
+- A test runs every stock Omarchy theme through this rule.
+
+## Related
+
+- Code: `src/theme.js`, `src-tauri/src/omarchy_theme.rs`

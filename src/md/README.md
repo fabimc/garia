@@ -36,10 +36,12 @@ Garia is a Linux download manager. It wraps [aria2](https://aria2.github.io/) in
 |------|------|
 | `src/main.js` | Download list UI, polling, add/queue actions |
 | `src/parity.js` | Pure rules shared by UI and tests |
+| `src/theme.js` | Omarchy palette → CSS variables, for both windows |
 | `src/add-dialog.js` | Add sheet, batch review, video quality picker |
 | `src/settings.js` | Settings window |
 | `src-tauri/src/lib.rs` | Aria2 lifecycle, settings, most Tauri commands |
 | `src-tauri/src/catch.rs` | Clipboard / `garia://` / extension handoff |
+| `src-tauri/src/omarchy_theme.rs` | Reads and watches the Omarchy theme |
 | `src-tauri/src/schedule.rs` | Daily window, per-download start, Stop Queue |
 | `src-tauri/src/logins.rs` | Credential store → netrc |
 | `extensions/garia` | Browser capture extension |
@@ -47,6 +49,7 @@ Garia is a Linux download manager. It wraps [aria2](https://aria2.github.io/) in
 ## File Index
 
 - [features/download-list.md](features/download-list.md): list, statuses, queue, categories, traffic modes
+- [features/appearance.md](features/appearance.md): light and dark, Omarchy theme, contrast
 - [features/video.md](features/video.md): yt-dlp probe, merged qualities, ffmpeg mux
 - [features/torrents.md](features/torrents.md): seeding status, file select, priorities, seed limits
 - [features/browser-capture.md](features/browser-capture.md): clipboard offer vs scheme vs extension

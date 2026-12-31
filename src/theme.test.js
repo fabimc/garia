@@ -1,0 +1,93 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { applyTheme, contrast, isLight, mix, readable, themeVariables } from "./theme.js";
+
+const themes = JSON.parse(readFileSync(
+  new URL("../src-tauri/tests/fixtures/omarchy-themes.json", import.meta.url), "utf8"));
+const css = readFileSync(new URL("./styles.css", import.meta.url), "utf8");
+
+const over = (wash, base) => {
+  const [r, g, b, a] = wash.match(/[\d.]+/g).map(Number);
+  const color = `#${[r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+  return mix(base, color, a);
+};
+
+test("a theme sets every color the light and dark palettes set", () => {
+  const root = css.slice(css.indexOf(":root {"), css.indexOf("html,\nbody"));
+  const names = new Set([...root.matchAll(/(--[\w-]+):/g)].map(([, name]) => name));
+  for (const name of ["--radius", "--radius-lg", "--shadow-sm", "--shadow-md", "--shadow-lg", "--sidebar-w", "--mono"]) {
+    names.delete(name);
+  }
+  const set = Object.keys(themeVariables(themes["tokyo-night"]));
+  assert.deepEqual(set.sort(), [...names].sort());
+});
+
+test("text keeps 4.5:1 in every stock Omarchy theme", () => {
+  assert.ok(Object.keys(themes).length >= 31);
+  for (const [name, colors] of Object.entries(themes)) {
+    const v = themeVariables(colors);
+    const plain = ["--bg", "--sidebar-bg", "--surface"].map((s) => v[s]);
+    const selected = mix(v["--bg"], v["--state-active"], 0.14);
+    const washed = (wash) => plain.map((s) => over(v[wash], s));
+    const pairs = {
+      "--text": [...plain, selected],
+      "--muted": [...plain, selected],
+      "--accent-text": [...plain, selected, ...washed("--accent-soft")],
+      "--brand": [...plain, ...washed("--brand-soft")],
+      "--success": [...plain, ...washed("--success-soft")],
+      "--warning": [...plain, ...washed("--warning-soft")],
+      "--danger": [...plain, selected, ...washed("--danger-soft")],
+      "--state-active-text": [...plain, selected],
+      "--state-queued": [...plain, selected],
+      "--state-done": [...plain, selected],
+      "--state-failed": [...plain, selected],
+      "--on-accent": ["--accent-fill", "--accent-fill-hover", "--danger", "--danger-hover"].map((s) => v[s]),
+    };
+    for (const [text, surfaces] of Object.entries(pairs)) {
+      for (const surface of surfaces) {
+        const ratio = contrast(v[text], surface);
+        assert.ok(ratio >= 4.5, `${name}: ${text} ${v[text]} on ${surface} is ${ratio.toFixed(2)}`);
+      }
+    }
+  }
+});
+
+test("a color that already reads is left as the theme has it", () => {
+  assert.equal(readable("#c0caf5", ["#1a1b26"]), "#c0caf5");
+  assert.equal(themeVariables(themes["tokyo-night"])["--accent"], "#7aa2f7");
+});
+
+test("light or dark is what the colors are, not what the theme says", () => {
+  assert.equal(isLight(themes["catppuccin-latte"]), true);
+  assert.equal(isLight(themes["omiga-workbench"]), false);
+});
+
+test("a palette with only the three required colors is enough", () => {
+  const values = themeVariables({
+    background: "#101010", foreground: "#eeeeee", accent: "#ff8800",
+  });
+  for (const [name, value] of Object.entries(values)) {
+    assert.match(value, /^(#[0-9a-f]{6}|rgba\([\d., ]+\))$/, name);
+  }
+});
+
+test("leaving a theme gives the page its own colors back", () => {
+  const props = new Map();
+  const root = { style: {
+    setProperty: (k, v) => props.set(k, v),
+    removeProperty: (k) => props.delete(k),
+  } };
+  applyTheme(themes["catppuccin-latte"], root);
+  assert.equal(props.get("--bg"), "#eff1f5");
+  assert.equal(props.get("color-scheme"), "light");
+  applyTheme(null, root);
+  assert.equal(props.size, 0);
+});
+
+test("both windows load the theme", () => {
+  for (const page of ["index.html", "settings.html"]) {
+    const html = readFileSync(new URL(`./${page}`, import.meta.url), "utf8");
+    assert.match(html, /<script type="module" src="theme\.js"><\/script>/, page);
+  }
+});

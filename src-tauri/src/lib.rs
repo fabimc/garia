@@ -18,6 +18,7 @@ mod file_priorities;
 mod ftp;
 mod history;
 mod logins;
+mod omarchy_theme;
 mod private_file;
 mod schedule;
 
@@ -4288,6 +4289,7 @@ pub fn run() {
             open_settings_window,
             sync_view_menu,
             browser_extension_dir,
+            omarchy_theme::omarchy_theme,
             updates_itself,
             check_for_update,
             install_update,
@@ -4296,6 +4298,7 @@ pub fn run() {
         .setup(|app| {
             // Before aria2 exists, so there is never one to leave behind.
             quit_on_signals(app.handle());
+            omarchy_theme::watch(app.handle().clone());
             // Linux windows start hidden so --garia-background can stay
             // tray-only; show interactive launches immediately so cold start
             // does not look like a failed launch while aria2 boots.

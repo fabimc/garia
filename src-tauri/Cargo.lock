@@ -1222,6 +1222,7 @@ dependencies = [
  "chrono",
  "dirs",
  "getrandom 0.4.3",
+ "gio",
  "notify-rust",
  "qrcode",
  "serde",
