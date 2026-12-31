@@ -4076,6 +4076,30 @@ fn restart_aria2(
     Err("aria2 did not come back — quit and reopen garia".to_string())
 }
 
+/// `kill`, a logout, and Ctrl+C in a terminal all mean Quit. The default is to
+/// die on the spot, which leaves aria2c downloading with nothing to show it.
+fn quit_on_signals(app: &tauri::AppHandle) {
+    use tokio::signal::unix::{signal, SignalKind};
+    for kind in [
+        SignalKind::terminate(),
+        SignalKind::interrupt(),
+        SignalKind::hangup(),
+    ] {
+        // Listening starts here rather than when the task first runs.
+        match tauri::async_runtime::block_on(async { signal(kind) }) {
+            Ok(mut arrived) => {
+                let app = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    if arrived.recv().await.is_some() {
+                        app.exit(0);
+                    }
+                });
+            }
+            Err(e) => eprintln!("[garia] Could not listen for signal {kind:?}: {e}"),
+        }
+    }
+}
+
 /// A force-quit or a crash leaves aria2c running: it outlives the app, keeps
 /// the RPC port, and answers the next launch with the previous run's secret.
 /// The pid we wrote at spawn is how we recognise our own leftovers — and only
@@ -4242,6 +4266,8 @@ pub fn run() {
             set_status_item
         ])
         .setup(|app| {
+            // Before aria2 exists, so there is never one to leave behind.
+            quit_on_signals(app.handle());
             // Linux windows start hidden so --garia-background can stay
             // tray-only; show interactive launches immediately so cold start
             // does not look like a failed launch while aria2 boots.

@@ -30,7 +30,7 @@ dirs = "7"
 # Only ever talks to aria2 on this machine, so no TLS and no compression.
 ureq = { version = "3", default-features = false, features = ["json"] }
 getrandom = "0.4"
-tokio = { version = "1", features = ["sync"] }
+tokio = { version = "1", features = ["sync", "signal"] }
 trash = "5"
 tauri-plugin-notification = "2"
 # Probes the session notification daemon; the plugin reports permission as
