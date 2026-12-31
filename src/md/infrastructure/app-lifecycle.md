@@ -32,6 +32,11 @@
 
 Pid of the aria2 child is recorded. Next launch kills a leftover process before starting fresh.
 
+## Updates
+
+- Only the AppImage updates itself. A copy from a package belongs to the package manager: Garia does not check at launch, and Check for Updates says so.
+- `APPIMAGE` alone does not prove it. A program that an AppImage starts inherits it, so the executable must also be inside `APPDIR`.
+
 ## Schemes
 
 Built bundles register `garia://`, `magnet:`, and `.torrent`. Dev builds do not register — Open With / scheme tests need a built app.

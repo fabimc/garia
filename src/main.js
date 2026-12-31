@@ -7720,6 +7720,9 @@ window.addEventListener("DOMContentLoaded", async () => {
         updateNotes.textContent = info.notes;
         updateNotes.classList.remove("hidden");
       }
+    } else if (kind === "packaged") {
+      updateTitle.textContent = "Updates";
+      updateText.textContent = "This copy was installed as a package, so it updates with the rest of your system.";
     } else {
       updateTitle.textContent = "Updates";
       updateText.textContent = info?.message || "Could not check for updates.";
@@ -7729,8 +7732,12 @@ window.addEventListener("DOMContentLoaded", async () => {
 
   async function checkForUpdate({ quiet } = {}) {
     if (!window.__TAURI__?.core?.invoke) return;
-    if (!quiet) showUpdate("checking");
     try {
+      if (!(await window.__TAURI__.core.invoke("updates_itself"))) {
+        if (!quiet) showUpdate("packaged");
+        return;
+      }
+      if (!quiet) showUpdate("checking");
       const info = await window.__TAURI__.core.invoke("check_for_update");
       if (info) showUpdate("available", info);
       else if (!quiet) showUpdate("current");

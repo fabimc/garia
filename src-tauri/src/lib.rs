@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use std::ffi::OsStr;
 use std::fs;
 use std::io::{Read, Seek, SeekFrom};
 use std::net::TcpListener;
@@ -1765,10 +1766,33 @@ struct UpdateInfo {
     current_version: String,
 }
 
+/// Only an AppImage replaces itself. A copy from a package is the package
+/// manager's to update, and is not writable from here anyway. Anything an
+/// AppImage starts inherits APPIMAGE, so that alone would take a packaged
+/// garia opened from one for an AppImage: the executable has to be inside it.
+fn runs_from_appimage(appimage: Option<&OsStr>, appdir: Option<&OsStr>, exe: &Path) -> bool {
+    appimage.is_some_and(|a| !a.is_empty())
+        && appdir.is_some_and(|dir| !dir.is_empty() && exe.starts_with(dir))
+}
+
+#[tauri::command]
+fn updates_itself() -> bool {
+    std::env::current_exe().is_ok_and(|exe| {
+        runs_from_appimage(
+            std::env::var_os("APPIMAGE").as_deref(),
+            std::env::var_os("APPDIR").as_deref(),
+            &exe,
+        )
+    })
+}
+
 /// What GitHub last published, if it is newer than this build. None is
 /// "you already have it" — a missing latest.json is an error, not that.
 #[tauri::command]
 async fn check_for_update(app: tauri::AppHandle) -> Result<Option<UpdateInfo>, String> {
+    if !updates_itself() {
+        return Err("this copy was installed as a package".into());
+    }
     use tauri_plugin_updater::UpdaterExt;
     let updater = app.updater().map_err(|e| e.to_string())?;
     match updater.check().await {
@@ -1785,6 +1809,9 @@ async fn check_for_update(app: tauri::AppHandle) -> Result<Option<UpdateInfo>, S
 /// Download the update that check_for_update found and relaunch into it.
 #[tauri::command]
 async fn install_update(app: tauri::AppHandle) -> Result<(), String> {
+    if !updates_itself() {
+        return Err("this copy was installed as a package".into());
+    }
     use tauri_plugin_updater::UpdaterExt;
     let updater = app.updater().map_err(|e| e.to_string())?;
     let Some(update) = updater.check().await.map_err(|e| e.to_string())? else {
@@ -4261,6 +4288,7 @@ pub fn run() {
             open_settings_window,
             sync_view_menu,
             browser_extension_dir,
+            updates_itself,
             check_for_update,
             install_update,
             set_status_item
@@ -4771,6 +4799,19 @@ mod tests {
         assert!(started.elapsed() < std::time::Duration::from_millis(40));
         assert_ne!(selected, preferred);
         assert!(TcpListener::bind(("127.0.0.1", selected)).is_ok());
+    }
+
+    #[test]
+    fn only_a_copy_inside_its_appimage_updates_itself() {
+        let image = Some(OsStr::new("/home/me/Garia.AppImage"));
+        let mount = Some(OsStr::new("/tmp/.mount_GariaX"));
+        let inside = Path::new("/tmp/.mount_GariaX/usr/bin/garia");
+        let packaged = Path::new("/opt/garia/bin/garia");
+        assert!(runs_from_appimage(image, mount, inside));
+        assert!(!runs_from_appimage(None, None, packaged));
+        // Opened from some other program's AppImage.
+        assert!(!runs_from_appimage(image, mount, packaged));
+        assert!(!runs_from_appimage(image, Some(OsStr::new("")), packaged));
     }
 
     #[test]
