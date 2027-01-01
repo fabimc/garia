@@ -25,8 +25,11 @@ export function contrast(a, b) {
 
 const worst = (color, surfaces) => Math.min(...surfaces.map((s) => contrast(color, s)));
 
+/** The rule is 4.5:1. Screens round colors, so aim a little above it. */
+const LEAST = 4.6;
+
 /** The nearest shade of `color` that reads as small text on every surface. */
-export function readable(color, surfaces, least = 4.5) {
+export function readable(color, surfaces, least = LEAST) {
   const end = worst("#ffffff", surfaces) > worst("#000000", surfaces) ? "#ffffff" : "#000000";
   for (let amount = 0; amount < 1; amount += 0.05) {
     const shade = mix(color, end, amount);
@@ -62,24 +65,35 @@ export function themeVariables(colors) {
 
   const plain = [bg, sidebar, surface];
   const extreme = light ? "#000000" : "#ffffff";
-  const washed = (color, amount) => plain.map((s) => mix(s, color, amount));
+  // The selected row, and the same row under the pointer, as in styles.css.
+  // Bars are this color too, so it stands out from the page.
+  const active = readable(blue, plain, 3);
+  const rows = [mix(bg, active, 0.14), mix(bg, active, 0.18)];
+  // A badge can sit on any of these, or on a row under the pointer.
+  const surfaces = [...plain, ...rows, mix(bg, foreground, 0.06)];
+  const washed = (color, amount) => surfaces.map((s) => mix(s, color, amount));
   // On a mid-tone page a full wash leaves no shade that reads, so it fades.
-  const soft = (color) => {
-    let amount = light ? 0.12 : 0.18;
-    while (amount > 0 && worst(extreme, washed(color, amount)) < 4.5) amount -= 0.02;
-    return Math.max(0, Number(amount.toFixed(2)));
+  const fade = (amount, strongest, ...washes) => {
+    const fails = () => washes.some((c) => worst(strongest, washed(c, amount)) < LEAST);
+    while (amount > 0 && fails()) amount = Math.max(0, Number((amount - 0.02).toFixed(2)));
+    return amount;
   };
+  const soft = (color) => fade(light ? 0.12 : 0.18, extreme, color);
   const mid = light ? 0.2 : 0.3;
-  // Text also sits on a wash of its color, and on a selected row.
-  const selected = mix(bg, blue, 0.18);
-  const text = (color) =>
-    readable(color, [...plain, selected, ...washed(color, soft(color))]);
+  const text = (color) => readable(color, [...surfaces, ...washed(color, soft(color))]);
+
+  const ink = readable(foreground, surfaces);
+  // Gray chips: washes of the text, the accent, and the gray itself. They fade
+  // until the text color reads on them, so gray is never stronger than text.
+  const chip = fade(0.12, ink, ink, accent);
+  const gray = readable(mix(foreground, bg, 0.25),
+    [...surfaces, ...washed(ink, chip), ...washed(accent, chip)]);
+  const muted = contrast(gray, bg) > contrast(ink, bg) ? ink : gray;
 
   // One label color for the accent and the danger fill, so both fills give way.
   const onAccent = light ? "#ffffff" : mix(bg, "#000000", 0.4);
   const accentFill = readable(accent, [onAccent]);
-  const danger = readable(red, [...plain, selected, onAccent, ...washed(red, soft(red))]);
-  const ink = readable(foreground, [...plain, selected]);
+  const danger = readable(red, [...surfaces, onAccent, ...washed(red, soft(red))]);
   const accentText = text(accent);
 
   return {
@@ -89,7 +103,8 @@ export function themeVariables(colors) {
     "--border": mix(bg, foreground, 0.16),
     "--border-strong": mix(bg, foreground, 0.28),
     "--text": ink,
-    "--muted": text(mix(foreground, bg, 0.25)),
+    "--muted": muted,
+    "--chip-wash": `${Math.round(chip * 100)}%`,
     "--brand": text(cyan),
     "--accent": accent,
     "--accent-fill": accentFill,
@@ -108,7 +123,7 @@ export function themeVariables(colors) {
     "--warning-soft": alpha(yellow, soft(yellow)),
     "--danger-soft": alpha(red, soft(red)),
     "--brand-soft": alpha(cyan, soft(cyan)),
-    "--state-active": text(blue),
+    "--state-active": active,
     "--state-active-text": text(blue),
     "--state-queued": text(colors.muted || mix(foreground, bg, 0.4)),
     "--state-done": text(green),

@@ -19,31 +19,41 @@ test("a theme sets every color the light and dark palettes set", () => {
   for (const name of ["--radius", "--radius-lg", "--shadow-sm", "--shadow-md", "--shadow-lg", "--sidebar-w", "--mono"]) {
     names.delete(name);
   }
+  names.add("--chip-wash"); // Has no value outside a theme.
   const set = Object.keys(themeVariables(themes["tokyo-night"]));
   assert.deepEqual(set.sort(), [...names].sort());
 });
 
 test("text keeps 4.5:1 in every stock Omarchy theme", () => {
   assert.ok(Object.keys(themes).length >= 31);
+  // The selected row, and the same row under the pointer.
+  const rowTints = [...css.matchAll(/var\(--state-active\) (\d+)%, var\(--bg\)/g)].map((m) => m[1] / 100);
+  assert.equal(rowTints.length, 2);
   for (const [name, colors] of Object.entries(themes)) {
     const v = themeVariables(colors);
-    const plain = ["--bg", "--sidebar-bg", "--surface"].map((s) => v[s]);
-    const selected = mix(v["--bg"], v["--state-active"], 0.14);
-    const washed = (wash) => plain.map((s) => over(v[wash], s));
+    const tint = (amount) => mix(v["--bg"], v["--state-active"], amount);
+    const surfaces = [v["--bg"], v["--sidebar-bg"], v["--surface"],
+      ...rowTints.map(tint), over(v["--tint"], v["--bg"])];
+    const washed = (wash) => surfaces.map((s) => over(v[wash], s));
+    const chip = parseInt(v["--chip-wash"], 10) / 100;
+    const chips = ["--muted", "--text", "--accent"]
+      .flatMap((c) => surfaces.map((s) => mix(s, v[c], chip)));
     const pairs = {
-      "--text": [...plain, selected],
-      "--muted": [...plain, selected],
-      "--accent-text": [...plain, selected, ...washed("--accent-soft")],
-      "--brand": [...plain, ...washed("--brand-soft")],
-      "--success": [...plain, ...washed("--success-soft")],
-      "--warning": [...plain, ...washed("--warning-soft")],
-      "--danger": [...plain, selected, ...washed("--danger-soft")],
-      "--state-active-text": [...plain, selected],
-      "--state-queued": [...plain, selected],
-      "--state-done": [...plain, selected],
-      "--state-failed": [...plain, selected],
+      "--text": surfaces,
+      "--muted": [...surfaces, ...chips],
+      "--accent-text": [...surfaces, ...washed("--accent-soft")],
+      "--brand": [...surfaces, ...washed("--brand-soft")],
+      "--success": [...surfaces, ...washed("--success-soft")],
+      "--warning": [...surfaces, ...washed("--warning-soft")],
+      "--danger": [...surfaces, ...washed("--danger-soft")],
+      "--state-active-text": surfaces,
+      "--state-queued": surfaces,
+      "--state-done": surfaces,
+      "--state-failed": surfaces,
       "--on-accent": ["--accent-fill", "--accent-fill-hover", "--danger", "--danger-hover"].map((s) => v[s]),
     };
+    assert.ok(contrast(v["--muted"], v["--bg"]) <= contrast(v["--text"], v["--bg"]),
+      `${name}: muted text is stronger than text`);
     for (const [text, surfaces] of Object.entries(pairs)) {
       for (const surface of surfaces) {
         const ratio = contrast(v[text], surface);
@@ -68,7 +78,7 @@ test("a palette with only the three required colors is enough", () => {
     background: "#101010", foreground: "#eeeeee", accent: "#ff8800",
   });
   for (const [name, value] of Object.entries(values)) {
-    assert.match(value, /^(#[0-9a-f]{6}|rgba\([\d., ]+\))$/, name);
+    assert.match(value, /^(#[0-9a-f]{6}|rgba\([\d., ]+\)|\d+%)$/, name);
   }
 });
 

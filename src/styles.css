@@ -846,7 +846,8 @@ html.in-app .statusbar {
     padding: 0.08rem 0.4rem;
     border-radius: 999px;
     white-space: nowrap;
-    background: color-mix(in srgb, var(--muted) 16%, transparent);
+    /* Only an Omarchy theme sets --chip-wash: see theme.js. */
+    background: color-mix(in srgb, var(--muted) var(--chip-wash, 16%), transparent);
     color: var(--muted);
 }
 .dl-scan[data-scan="active"],
@@ -875,7 +876,7 @@ html.in-app .statusbar {
 }
 
 .dl-scan[data-scan="paused"] {
-    background: color-mix(in srgb, var(--muted) 22%, transparent);
+    background: color-mix(in srgb, var(--muted) var(--chip-wash, 22%), transparent);
     color: var(--muted);
 }
 
@@ -898,7 +899,7 @@ html.in-app .statusbar {
     padding: 0.08rem 0.4rem;
     border-radius: 999px;
     white-space: nowrap;
-    background: color-mix(in srgb, var(--text) 8%, transparent);
+    background: color-mix(in srgb, var(--text) var(--chip-wash, 8%), transparent);
     color: var(--muted);
 }
 
@@ -912,7 +913,7 @@ html.in-app .statusbar {
     padding: 0.08rem 0.4rem;
     border-radius: 999px;
     white-space: nowrap;
-    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    background: color-mix(in srgb, var(--accent) var(--chip-wash, 12%), transparent);
     color: var(--muted);
 }
 
