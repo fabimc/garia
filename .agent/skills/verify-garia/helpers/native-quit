@@ -3,11 +3,11 @@
 # whether Garia and its aria2c exit. See features/native-quit.md.
 #
 # Usage (from .agent/skills/verify-garia/):
-#   ./helpers/native-quit [--bin PATH] [--out DIR] [menu-click|ctrl-q|tray-quit ...]
+#   ./helpers/native-quit [--bin PATH] [--out DIR] [menu-click|ctrl-q|tray-quit|sigterm|sigint|sighup ...]
 #     --bin  Tauri binary (default: ../../../src-tauri/target/debug/garia, which
 #            needs its aria2c sidecar next to it, as `cargo build` leaves it)
 #     --out  evidence folder (default: evidence/native-quit)
-#     modes  default: all three
+#     modes  default: all of them
 #
 # Needs Xvfb, xfwm4, xdotool, ImageMagick `import`, busctl, jq, dbus-run-session.
 # Owns everything it starts: a private X display, window manager, and D-Bus
@@ -33,11 +33,11 @@ while [ $# -gt 0 ]; do
   case $1 in
     --bin) BIN=$2; shift 2 ;;
     --out) OUT=$2; shift 2 ;;
-    menu-click|ctrl-q|tray-quit) MODES+=("$1"); shift ;;
+    menu-click|ctrl-q|tray-quit|sigterm|sigint|sighup) MODES+=("$1"); shift ;;
     *) echo "native-quit: unknown argument $1" >&2; exit 2 ;;
   esac
 done
-[ ${#MODES[@]} -eq 0 ] && MODES=(menu-click ctrl-q tray-quit)
+[ ${#MODES[@]} -eq 0 ] && MODES=(menu-click ctrl-q tray-quit sigterm sigint sighup)
 BIN=$(readlink -f "$BIN")
 [ -x "$BIN" ] || { echo "native-quit: no binary at $BIN (cargo build in src-tauri first)" >&2; exit 2; }
 mkdir -p "$OUT"; OUT=$(readlink -f "$OUT")
@@ -100,6 +100,9 @@ for MODE in "${MODES[@]}"; do
       log "tray Quit id=$QID"
       busctl --user call "$NAME" "$MENU" com.canonical.dbusmenu Event isvu -- "$QID" clicked s "" 0
       ;;
+    sigterm) kill -TERM "$GPID" ;;
+    sigint) kill -INT "$GPID" ;;
+    sighup) kill -HUP "$GPID" ;;
   esac
   log "sent $MODE"
 

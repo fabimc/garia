@@ -26,7 +26,7 @@ This directory is the maintained source for verifying Garia's user-facing behavi
 - Record the feature ID and entry point used with every artifact under `evidence/<feature>/`.
 - Report an unreachable path with the attempted command and the unmet precondition.
 - Do not report a skipped entry point as verified through a different path.
-- Browser-dev proofs must not claim native-only behavior (tray, dock, Quit, Settings persistence, real disk downloads). Native Quit has its own headless harness (`helpers/native-quit`).
+- Browser-dev proofs must not claim native-only behavior (tray, dock, Quit, Settings persistence, real disk downloads). Native Quit, themes, and updates have their own headless harnesses (`helpers/native-quit`, `helpers/native-omarchy`).
 
 ## Feature entry contract
 
@@ -50,4 +50,6 @@ Keep implementation details out of the map. Name only user paths, stable handles
 - [Large-library scale](./large-list-scale.md) covers rendering, filtering, selecting, and restoring lists with hundreds of rows.
 - [Linux / Omarchy first-run setup](./first-run-omarchy.md) covers the setup checklist, Help and Settings links, and Chromium guidance.
 - [Open folders](./open-folder.md) covers Open Download Folder, Open Containing Folder, and the missing-folder notice, using the `--tauri-stub` IPC stand-in.
-- [Quit the native app](./native-quit.md) covers Garia → Quit, Ctrl+Q, and tray Quit in the real Tauri binary under Xvfb, using `helpers/native-quit`.
+- [Quit the native app](./native-quit.md) covers Garia → Quit, Ctrl+Q, tray Quit, and the stop signals in the real Tauri binary under Xvfb, using `helpers/native-quit`.
+- [Follow the Omarchy theme](./appearance.md) covers theme colors at launch, on a switch, and with no theme, in both windows, using `helpers/native-omarchy`.
+- [Check for updates](./updates.md) covers the Updates dialog in a packaged copy and in an AppImage, using `helpers/native-omarchy`.
