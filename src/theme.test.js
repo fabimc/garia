@@ -34,13 +34,14 @@ test("text keeps 4.5:1 in every stock Omarchy theme", () => {
     const tint = (amount) => mix(v["--bg"], v["--state-active"], amount);
     const surfaces = [v["--bg"], v["--sidebar-bg"], v["--surface"],
       ...rowTints.map(tint), over(v["--tint"], v["--bg"])];
-    const washed = (wash) => surfaces.map((s) => over(v[wash], s));
+    const washed = (wash, under = surfaces) => under.map((s) => over(v[wash], s));
+    const plain = surfaces.slice(0, 3);
     const chip = parseInt(v["--chip-wash"], 10) / 100;
     const chips = ["--muted", "--text", "--accent"]
       .flatMap((c) => surfaces.map((s) => mix(s, v[c], chip)));
     const pairs = {
-      "--text": surfaces,
-      "--muted": [...surfaces, ...chips],
+      "--text": [...surfaces, ...["--accent-soft", "--warning-soft", "--tint-strong"].flatMap((w) => washed(w, plain))],
+      "--muted": [...surfaces, ...chips, ...washed("--accent-soft", plain)],
       "--accent-text": [...surfaces, ...washed("--accent-soft")],
       "--brand": [...surfaces, ...washed("--brand-soft")],
       "--success": [...surfaces, ...washed("--success-soft")],

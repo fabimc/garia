@@ -71,23 +71,26 @@ export function themeVariables(colors) {
   const rows = [mix(bg, active, 0.14), mix(bg, active, 0.18)];
   // A badge can sit on any of these, or on a row under the pointer.
   const surfaces = [...plain, ...rows, mix(bg, foreground, 0.06)];
-  const washed = (color, amount) => surfaces.map((s) => mix(s, color, amount));
+  const washed = (color, amount, under = surfaces) => under.map((s) => mix(s, color, amount));
+  const ink = readable(foreground, [...surfaces, ...washed(foreground, 0.1, plain)]);
   // On a mid-tone page a full wash leaves no shade that reads, so it fades.
-  const fade = (amount, strongest, ...washes) => {
-    const fails = () => washes.some((c) => worst(strongest, washed(c, amount)) < LEAST);
-    while (amount > 0 && fails()) amount = Math.max(0, Number((amount - 0.02).toFixed(2)));
+  const fade = (amount, fails) => {
+    while (amount > 0 && fails(amount)) amount = Math.max(0, Number((amount - 0.02).toFixed(2)));
     return amount;
   };
-  const soft = (color) => fade(light ? 0.12 : 0.18, extreme, color);
+  // A wash holds text of its own color, and on the page itself plain text too:
+  // a chosen option, a banner.
+  const soft = (color) => fade(light ? 0.12 : 0.18, (amount) =>
+    worst(extreme, washed(color, amount)) < LEAST || worst(ink, washed(color, amount, plain)) < LEAST);
   const mid = light ? 0.2 : 0.3;
   const text = (color) => readable(color, [...surfaces, ...washed(color, soft(color))]);
 
-  const ink = readable(foreground, surfaces);
   // Gray chips: washes of the text, the accent, and the gray itself. They fade
   // until the text color reads on them, so gray is never stronger than text.
-  const chip = fade(0.12, ink, ink, accent);
+  const chip = fade(0.12, (amount) =>
+    worst(ink, [...washed(ink, amount), ...washed(accent, amount)]) < LEAST);
   const gray = readable(mix(foreground, bg, 0.25),
-    [...surfaces, ...washed(ink, chip), ...washed(accent, chip)]);
+    [...surfaces, ...washed(ink, chip), ...washed(accent, chip), ...washed(accent, soft(accent), plain)]);
   const muted = contrast(gray, bg) > contrast(ink, bg) ? ink : gray;
 
   // One label color for the accent and the danger fill, so both fills give way.

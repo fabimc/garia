@@ -14,7 +14,7 @@
 ## Contrast
 
 - Theme colors are made for terminals. Many are too weak for small text (Catppuccin Latte's yellow is 2.4:1 on its background).
-- `src/theme.js` keeps the hue and moves a text color toward black or white until it has 4.5:1 on every surface it sits on. That includes a badge on a selected row under the pointer.
+- `src/theme.js` keeps the hue and moves a text color toward black or white until it has 4.5:1 on every surface it sits on. That includes a badge on a selected row under the pointer, and plain or gray text on a chosen option.
 - On a mid-tone page, a badge's wash fades until its text can read.
 - Light or dark comes from the colors, not from the theme's `mode`. Omiga Workbench says light and writes white on blue.
 - `--on-accent` is on the accent and on the danger fill, so both fills must work with it.
