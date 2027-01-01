@@ -69,7 +69,7 @@ A release build can create updater artifacts when `TAURI_SIGNING_PRIVATE_KEY` is
 export TAURI_SIGNING_PRIVATE_KEY_PATH="$PWD/.tauri/garia.key"
 ```
 
-Keep that file out of Git and back it up. Set the key contents in the GitHub Actions secret `TAURI_SIGNING_PRIVATE_KEY` to sign CI releases; set `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` only when the key is encrypted. Without the key, the release workflow builds packages without updater signatures.
+Keep that file out of Git and back it up. Set the key contents in the GitHub Actions secret `GARIA_SIGNING_PRIVATE_KEY` to sign CI releases; set `GARIA_SIGNING_PRIVATE_KEY_PASSWORD` only when the key is encrypted. Without the key, the release workflow builds packages without updater signatures.
 
 ## Releasing
 
