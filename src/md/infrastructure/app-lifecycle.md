@@ -4,6 +4,7 @@
 
 - Closing the window hides it; aria2 keeps running. The tray or application launcher can bring it back.
 - Quit (Ctrl+Q): record finished downloads, save session, stop aria2, exit.
+- SIGTERM, SIGINT, and SIGHUP do the same as Quit. Without this, aria2 outlives Garia and keeps downloading with no window.
 - Finished downloads are written to `history.json` as they finish, so a SIGTERM keeps them too. See [features/download-list.md](../features/download-list.md#finished-history).
 - Window size and position survive quit.
 
@@ -30,6 +31,11 @@
 ## Crash recovery
 
 Pid of the aria2 child is recorded. Next launch kills a leftover process before starting fresh.
+
+## Updates
+
+- Only the AppImage updates itself. A copy from a package belongs to the package manager: Garia does not check at launch, and Check for Updates says so.
+- `APPIMAGE` alone does not prove it. A program that an AppImage starts inherits it, so the executable must also be inside `APPDIR`.
 
 ## Schemes
 

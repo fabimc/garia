@@ -37,7 +37,7 @@ The AppImage is a temporary portable option: it is not managed by pacman and doe
 
 For Hyprland dwindle, tile Garia at 660px wide or more. The sidebar collapses to an icon rail and optional list columns compact as the pane narrows; below the minimum width, use a floating window.
 
-On Omarchy, Garia's light and dark tokens follow system appearance changes live in WebKitGTK without a restart, confirmed on a real Omarchy session. Garia keeps its own palette; pixel-perfect matching of every Omarchy theme is a non-goal.
+On Omarchy, Garia takes its colors from the current theme and changes with it, without a restart. Text colors are strengthened where a theme's own would be hard to read.
 
 For Chromium capture on Omarchy, see the [browser extension setup](docs/Browser-Capture.md#omarchy-chromium).
 

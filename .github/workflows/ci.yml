@@ -38,7 +38,7 @@ jobs:
           npx --prefix .agent/skills/verify-garia/helpers playwright install --with-deps chromium
           node --test .agent/skills/verify-garia/helpers/keyboard-activation.test.mjs
       - name: Shell scripts
-        run: shellcheck scripts/*.sh .agent/skills/verify-garia/helpers/native-quit .agent/skills/verify-garia/helpers/control-garia .agent/skills/verify-garia/helpers/ux-visual-baselines .agent/skills/formal-verify-garia-schedule/scripts/run-tlc
+        run: shellcheck scripts/*.sh .agent/skills/verify-garia/helpers/native-quit .agent/skills/verify-garia/helpers/native-omarchy .agent/skills/verify-garia/helpers/control-garia .agent/skills/verify-garia/helpers/ux-visual-baselines .agent/skills/formal-verify-garia-schedule/scripts/run-tlc
 
   rust:
     # The release builds on 22.04, so that is where a compile error has to show.

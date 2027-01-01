@@ -51,6 +51,7 @@ Want to learn more?
  * [Folx parity review](Folx-Parity.md)
  * [Persepolis parity review](Persepolis-Parity.md)
  * [XDM parity plan](XDM-Parity-Plan.md)
+ * [Omarchy acceptance plan](Omarchy-Acceptance-Plan.md)
  * [Browser capture](Browser-Capture.md)
  * [Publishing the browser extension](Publishing-the-Extension.md)
  * [Extension privacy](../extensions/PRIVACY.md)

@@ -152,7 +152,8 @@ After failed iterations, run cleanup before relaunching so `:6800` and the UI po
 | `helpers/control-garia` | `./helpers/control-garia <launch\|doctor\|stop-mock\|cleanup\|browser\|rpc> …` |
 | `helpers/control-garia.mjs` | Same, via `node` (wrapper ensures `npm install` in `helpers/`) |
 | `helpers/ux-visual-baselines` | CDP screenshots after `launch` (see Visual baselines) |
-| `helpers/native-quit` | `./helpers/native-quit [--bin PATH] [--out DIR] [menu-click\|ctrl-q\|tray-quit …]` — native Quit journeys under Xvfb; no `launch` needed |
+| `helpers/native-quit` | `./helpers/native-quit [--bin PATH] [--out DIR] [menu-click\|ctrl-q\|tray-quit\|sigterm\|sigint\|sighup …]` — native Quit journeys under Xvfb; no `launch` needed |
+| `helpers/native-omarchy` | `./helpers/native-omarchy [--bin PATH] [--out DIR] [theme\|update-package\|update-appimage …]` — native theme and update journeys under Xvfb; no `launch` needed |
 | `helpers/package.json` | Pins `playwright` for the driver |
 
 All helpers are executable / runnable as shown above. Logs for a live run: `.run/mock.log`, `.run/ui.log`.

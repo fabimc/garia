@@ -9,8 +9,8 @@
 - The window comes back where you left it; launch at login is a switch in Settings
 - File → Open Download Folder, and the same verbs stay in the menu while the window is hidden
 - Select rows, right-click them, and use the keyboard — Space pauses, Ctrl+Backspace deletes, Ctrl+C copies the URL
-- Follows the system appearance, including a translucent sidebar
-- Check for Updates from the Garia menu, once a signed GitHub release exists
+- Follows the system appearance, including a translucent sidebar, and the current theme on Omarchy
+- Check for Updates from the Garia menu in the AppImage, once a signed GitHub release exists; packages update with the system
 - Video downloads — paste a video page and pick a quality; the streams go through aria2 like any other file
 - Multi-connection downloads — 16 segments per file
 - Live progress bars, and View → Columns for size, speed, time left, sockets, source, and category on every row
