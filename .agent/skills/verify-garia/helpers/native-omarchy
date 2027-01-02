@@ -12,7 +12,7 @@
 # theme checks colors itself and fails on a mismatch. The update modes only
 # take a screenshot: read the dialog in it.
 #
-# Needs Xvfb, xfwm4, xdotool, ImageMagick, jq, dbus-run-session. Owns everything
+# Needs Xvfb, xfwm4, xdotool, ImageMagick, jq, node, dbus-run-session. Owns everything
 # it starts: a private X display, window manager, and D-Bus session, and a
 # throwaway HOME/XDG sandbox per mode. Display :98 unless GARIA_NATIVE_DISPLAY.
 set -u
@@ -21,7 +21,7 @@ SKILL="$(dirname "$HERE")"
 REPO="$(cd "$SKILL/../../.." && pwd)"
 
 if [ "${1:-}" != "--inner" ]; then
-  for t in Xvfb xfwm4 xdotool import convert jq dbus-run-session; do
+  for t in Xvfb xfwm4 xdotool import convert jq node dbus-run-session; do
     command -v "$t" >/dev/null || { echo "native-omarchy: missing $t" >&2; exit 2; }
   done
   exec dbus-run-session -- "$0" --inner "$@"
@@ -74,6 +74,19 @@ for MODE in "${MODES[@]}"; do
     if [ "$main" != "$3" ] || [ "$settings" != "$3" ]; then verdict=FAIL; FAIL=1; fi
     log "RESULT $1 want=$3 main=$main settings=$settings $verdict"
   }
+  # expect_menu LABEL SCREENSHOT THEME: the menu bar has the color theme.js gives it.
+  expect_menu() {
+    local want got verdict=ok
+    want=$(node --input-type=module -e '
+      import { readFileSync } from "node:fs";
+      const [script, themes, name] = process.argv.slice(1);
+      const { menuColors } = await import(script);
+      console.log(menuColors(JSON.parse(readFileSync(themes, "utf8"))[name]).bar);
+    ' "$REPO/src/theme.js" "$THEMES" "$3")
+    got=$(page_color "$OUT/$2" 500x12+500+38)
+    if [ "$got" != "$want" ]; then verdict=FAIL; FAIL=1; fi
+    log "RESULT $1-menu want=$want menu=$got $verdict"
+  }
   # The way Omarchy switches: build the new folder, delete the old, rename.
   switch_theme() {
     mkdir -p "$CURRENT/next-theme"; palette "$1" >"$CURRENT/next-theme/colors.toml"
@@ -105,14 +118,20 @@ for MODE in "${MODES[@]}"; do
       xdotool windowmove "$SET" 1110 0; sleep 1
       shot theme-01-tokyo-night.png
       expect launch theme-01-tokyo-night.png "$(jq -r '.["tokyo-night"].background' "$THEMES")"
+      expect_menu launch theme-01-tokyo-night.png tokyo-night
       N=2
       for T in catppuccin-latte omiga-workbench nord; do
         switch_theme "$T"; shot "theme-0$N-$T.png"
         expect "switch-$T" "theme-0$N-$T.png" "$(jq -r --arg t "$T" '.[$t].background' "$THEMES")"
+        expect_menu "switch-$T" "theme-0$N-$T.png" "$T"
         N=$((N + 1))
       done
-      rm -rf "$CURRENT/theme"; sleep 1; shot theme-05-no-theme.png
-      expect no-theme theme-05-no-theme.png "$(sed -n 's/^    --bg: \(#[0-9a-f]*\);/\1/p' "$REPO/src/styles.css" | head -1)"
+      # An open menu, with its first item under the pointer.
+      xdotool mousemove 18 41 click 1; sleep 1; xdotool mousemove 60 62; sleep 0.5
+      shot theme-05-menu-open.png
+      xdotool key Escape Escape; sleep 0.5
+      rm -rf "$CURRENT/theme"; sleep 1; shot theme-06-no-theme.png
+      expect no-theme theme-06-no-theme.png "$(sed -n 's/^    --bg: \(#[0-9a-f]*\);/\1/p' "$REPO/src/styles.css" | head -1)"
       ;;
     update-*)
       # Garia menu, second item: Check for Updates.

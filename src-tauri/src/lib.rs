@@ -2612,6 +2612,8 @@ struct SidecarTool {
     /// "bundled" or "system", or empty when no tool was found.
     source: String,
     path: String,
+    /// Garia carries a copy, whether or not that is the one in use.
+    shipped: bool,
 }
 
 /// One downloadable stream, trimmed to what the picker shows and what aria2
@@ -3117,6 +3119,11 @@ fn running_aria2_version(aria2: &Aria2) -> Option<String> {
     .map(|v| v.to_string())
 }
 
+/// A sidecar in the folder of the app binary.
+fn beside_garia(name: &str) -> bool {
+    std::env::current_exe().is_ok_and(|exe| exe.with_file_name(name).is_file())
+}
+
 fn sidecar_tools_blocking(
     video: tauri::State<Video>,
     aria2: tauri::State<Aria2>,
@@ -3170,6 +3177,7 @@ fn sidecar_tools_blocking(
             version: aria2_version,
             source: aria2_source,
             path: aria2_path,
+            shipped: beside_garia("aria2c"),
         },
         SidecarTool {
             id: "ffmpeg".to_string(),
@@ -3178,6 +3186,7 @@ fn sidecar_tools_blocking(
             version: ffmpeg_version,
             source: ffmpeg_source,
             path: ffmpeg_path,
+            shipped: beside_garia("ffmpeg"),
         },
         SidecarTool {
             id: "yt-dlp".to_string(),
@@ -3192,6 +3201,7 @@ fn sidecar_tools_blocking(
                 "system".to_string()
             },
             path: ytdlp_path,
+            shipped: video.zipapp.is_some(),
         },
     ]
 }
@@ -4290,6 +4300,7 @@ pub fn run() {
             sync_view_menu,
             browser_extension_dir,
             omarchy_theme::omarchy_theme,
+            omarchy_theme::color_menus,
             updates_itself,
             check_for_update,
             install_update,

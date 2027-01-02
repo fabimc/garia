@@ -62,6 +62,7 @@ aria2 keeps stopped downloads in memory only. Its session file holds unfinished 
 
 - Modes: Full (no limit), Medium, Light.
 - Numbers for Medium/Light live in Settings; the status bar only switches mode.
+- The status bar shows the total speed only while something moves.
 - Overall cap is always derived from the mode so the two cannot disagree.
 - A pre-mode settings file that held a bare cap migrates that number into Medium.
 

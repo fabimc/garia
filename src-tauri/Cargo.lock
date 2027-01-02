@@ -1216,13 +1216,14 @@ dependencies = [
 
 [[package]]
 name = "garia"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "arboard",
  "chrono",
  "dirs",
  "getrandom 0.4.4",
  "gio",
+ "gtk",
  "notify-rust",
  "qrcode",
  "serde",

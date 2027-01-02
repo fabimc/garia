@@ -6,6 +6,8 @@
 
 use gio::glib;
 use gio::prelude::*;
+use gtk::prelude::CssProviderExt;
+use serde::Deserialize;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::fs;
@@ -122,6 +124,69 @@ pub fn watch(app: tauri::AppHandle) {
     std::mem::forget(monitor);
 }
 
+/// What the page hands over for the menu bar, which GTK draws.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MenuColors {
+    bar: String,
+    menu: String,
+    text: String,
+    disabled: String,
+    border: String,
+    selected: String,
+    selected_text: String,
+}
+
+/// None unless every value is a color, so nothing else can get into the CSS.
+fn menu_css(c: &MenuColors) -> Option<String> {
+    let MenuColors { bar, menu, text, disabled, border, selected, selected_text } = c;
+    [bar, menu, text, disabled, border, selected, selected_text]
+        .iter()
+        .all(|color| is_color(color))
+        .then(|| {
+            format!(
+                "menubar {{ background: {bar}; color: {text}; box-shadow: inset 0 -1px {border}; }}
+                 menubar > menuitem {{ color: {text}; }}
+                 menubar > menuitem:hover {{ background: {selected}; color: {selected_text}; box-shadow: none; }}
+                 menubar menu {{ background: {menu}; color: {text}; border-color: {border}; }}
+                 menubar menu menuitem {{ color: {text}; }}
+                 menubar menu menuitem:hover {{ background: {selected}; color: {selected_text}; }}
+                 menubar menu menuitem accelerator {{ color: {disabled}; }}
+                 menubar menu menuitem:hover accelerator {{ color: {selected_text}; }}
+                 menubar menu menuitem:disabled, menubar menu menuitem:disabled accelerator {{ color: {disabled}; }}
+                 menubar menu separator {{ background: {border}; }}"
+            )
+        })
+}
+
+thread_local! {
+    static MENU_STYLE: RefCell<Option<gtk::CssProvider>> = const { RefCell::new(None) };
+}
+
+/// Gives the menus the page's colors, or GTK's own back. Both windows call it.
+/// Not async, so Tauri runs it on the main thread, the only one GTK allows.
+#[tauri::command]
+pub fn color_menus(colors: Option<MenuColors>) -> Result<(), String> {
+    let css = match &colors {
+        Some(colors) => menu_css(colors).ok_or("Not a color")?,
+        None => String::new(),
+    };
+    MENU_STYLE.with_borrow_mut(|style| {
+        if style.is_none() {
+            let screen = gtk::gdk::Screen::default().ok_or("No screen")?;
+            let provider = gtk::CssProvider::new();
+            gtk::StyleContext::add_provider_for_screen(
+                &screen,
+                &provider,
+                gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+            );
+            *style = Some(provider);
+        }
+        let provider = style.as_ref().ok_or("No style")?;
+        provider.load_from_data(css.as_bytes()).map_err(|e| e.to_string())
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -154,6 +219,21 @@ mod tests {
         let theme = parse("color0 = \"#fafafa\"\ncolor7 = \"#111111\"\ncolor4 = \"#0000ff\"").unwrap();
         assert_eq!(theme["background"], "#fafafa");
         assert_eq!(theme["accent"], "#0000ff");
+    }
+
+    #[test]
+    fn only_colors_reach_the_menu_style() {
+        let colors = |bar: &str| MenuColors {
+            bar: bar.into(),
+            menu: "#111111".into(),
+            text: "#222222".into(),
+            disabled: "#333333".into(),
+            border: "#444444".into(),
+            selected: "#555555".into(),
+            selected_text: "#666666".into(),
+        };
+        assert!(menu_css(&colors("#1a1b26")).unwrap().contains("background: #1a1b26"));
+        assert_eq!(menu_css(&colors("red; } * { color: red")), None);
     }
 
     #[test]

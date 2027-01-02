@@ -708,6 +708,8 @@ async function loadSidecarTools() {
   }
   renderSidecars();
   renderVideoTools();
+  const { renderShippedLicenses } = await import("./parity.js");
+  renderShippedLicenses(sidecarTools);
 }
 
 async function loadAutostart() {

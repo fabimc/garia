@@ -31,6 +31,7 @@ import {
   connectionStateAfterPollError,
   formatRecoverableNextStep,
   formatFfmpegMergeLine,
+  renderShippedLicenses,
   formatCaptureFlowHint,
   formatTorrentStateMessage,
   formatDetailBadge,
@@ -7570,7 +7571,12 @@ window.addEventListener("DOMContentLoaded", async () => {
   }
 
   const licensesOverlay = document.getElementById("licenses-overlay");
-  function openLicenses() { openOverlay(licensesOverlay, { close: closeLicenses }); }
+  function openLicenses() {
+    openOverlay(licensesOverlay, { close: closeLicenses });
+    window.__TAURI__?.core?.invoke("sidecar_tools")
+      .then((tools) => renderShippedLicenses(tools))
+      .catch((err) => console.error(err));
+  }
   function closeLicenses() { closeOverlay(licensesOverlay); }
   document.getElementById("licenses-close").addEventListener("click", closeLicenses);
   document.getElementById("licenses-done").addEventListener("click", closeLicenses);

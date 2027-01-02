@@ -1494,6 +1494,10 @@ html.in-app .statusbar {
     margin-left: auto;
     color: var(--text);
 }
+/* Nothing is moving. It keeps its place, which holds the hint to the right. */
+.status-right:empty {
+    visibility: hidden;
+}
 
 .kbd-hint {
     display: flex;
