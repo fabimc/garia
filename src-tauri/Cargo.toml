@@ -30,7 +30,7 @@ dirs = "7"
 # Only ever talks to aria2 on this machine, so no TLS and no compression.
 ureq = { version = "3", default-features = false, features = ["json"] }
 getrandom = "0.4"
-tokio = { version = "1", features = ["sync", "signal"] }
+tokio = { version = "1", features = ["sync", "signal", "rt", "rt-multi-thread", "macros"] }
 # Watches the Omarchy theme from the GTK main loop Tauri already runs.
 gio = "0.22"
 # Colors the menu bar. The version has to be the one Tauri links.
