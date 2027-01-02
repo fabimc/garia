@@ -8,7 +8,7 @@
  *   src-tauri/src/schedule.rs
  *     decide, allowed, Saved.held, Schedule.overridden, Schedule.reconcile
  *
- *   src-tauri/src/lib.rs
+ *   src-tauri/src/engine.rs
  *     schedule_tick — forcePause / unpause, hold / unhold, clear overrides
  *       when allowed; set_queue_stopped_blocking; set_download_start_blocking
  *
@@ -113,7 +113,7 @@ Init ==
   /\ badLostOverride = FALSE
 
 --------------------------------------------------------------------------
-\* One schedule_tick for this gid (lib.rs schedule_tick loop body + reconcile
+\* One schedule_tick for this gid (engine.rs schedule_tick loop body + reconcile
 \* + override clear). RPC success is assumed — see module header.
 \* Overridden only fires when ~Allowed. Allowed = open /\ (~hasStart \/ startDue),
 \* so ~Allowed does NOT imply ~open: a start-gated row can be Overridden while
