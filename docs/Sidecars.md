@@ -30,7 +30,7 @@ The bundled binary wins; a system `ffmpeg` is the fallback.
 
 A yt-dlp on `PATH` wins, and the bundled copy is the fallback. Sites change often, so a user's updated copy is preferred.
 
-The zipapp needs Python 3.10 or newer. The resolver checks `python3`, `/usr/bin/python3`, and `/usr/local/bin/python3`, and uses the first interpreter that can run the bundled copy.
+The zipapp needs Python 3.11 or newer. The resolver checks `python3`, `/usr/bin/python3`, and `/usr/local/bin/python3`, and uses the first interpreter that can run the bundled copy.
 
 ## Licenses
 

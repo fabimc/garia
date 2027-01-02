@@ -19,7 +19,7 @@ Garia ships three tools so downloads do not depend on system package managers. `
 
 - Opposite preference: user's PATH copy preferred; bundled zipapp is fallback.
 - Sites break often; the updated user copy is the better bet.
-- Zipapp needs Python 3.10+. Look past `/usr/bin/python3` to a newer system installation when needed.
+- Zipapp needs Python 3.11+. Look past `/usr/bin/python3` to a newer system installation when needed.
 
 ## Related
 

@@ -18,7 +18,7 @@ sudo apt-get install -y \
   librsvg2-dev patchelf
 ```
 
-Garia builds and bundles aria2 and ffmpeg. Video downloads use the bundled yt-dlp zipapp or one on `PATH`; the zipapp needs Python 3.10 or newer.
+Garia builds and bundles aria2 and ffmpeg. Video downloads use the bundled yt-dlp zipapp or one on `PATH`; the zipapp needs Python 3.11 or newer.
 
 ## Development
 
