@@ -9,6 +9,7 @@
 - A theme can come from any git repository. So Rust passes on only `#rrggbb` values; nothing else from the file reaches the page.
 - Omarchy replaces the `theme` folder on a switch. So watch its parent, `current`, not the file. Do not poll.
 - During a switch the folder is missing for a moment. Read after a short pause, or the window flashes Garia's own colors.
+- The menu bar and its menus are GTK's, not the page's. `src/theme.js` sends them the page's own colors, so the contrast rule below covers them too. With no Omarchy theme, GTK keeps its own.
 - No file, or a file without a background, foreground, and accent: Garia's own palette.
 
 ## Contrast

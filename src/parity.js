@@ -445,9 +445,19 @@ export function formatFfmpegMergeLine({ hasFfmpeg = false, ffmpegSource = "" } =
     return "No ffmpeg — the bundled one is missing, so only single-file qualities are offered.";
   }
   if (ffmpegSource === "system") {
-    return "Merging uses your own ffmpeg; the copy garia ships did not run.";
+    return "Merging uses your own ffmpeg.";
   }
   return "Merging uses the ffmpeg garia ships, so split video-and-audio qualities are available.";
+}
+
+/** The license lines describe the copies Garia ships. A package can leave a
+    tool to the system, and then its line is not ours to give. */
+export function renderShippedLicenses(tools, root = document) {
+  for (const tool of tools) {
+    if (tool.shipped) continue;
+    const line = root.querySelector(`[data-license="${tool.id}"]`);
+    if (line) line.textContent = "Not part of this package. Garia uses the copy on your system, under that copy’s license.";
+  }
 }
 
 export function formatCaptureFlowHint(source) {

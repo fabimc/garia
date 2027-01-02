@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { applyTheme, contrast, isLight, mix, readable, themeVariables } from "./theme.js";
+import { applyTheme, contrast, isLight, menuColors, mix, readable, themeVariables } from "./theme.js";
 
 const themes = JSON.parse(readFileSync(
   new URL("../src-tauri/tests/fixtures/omarchy-themes.json", import.meta.url), "utf8"));
@@ -60,6 +60,18 @@ test("text keeps 4.5:1 in every stock Omarchy theme", () => {
         const ratio = contrast(v[text], surface);
         assert.ok(ratio >= 4.5, `${name}: ${text} ${v[text]} on ${surface} is ${ratio.toFixed(2)}`);
       }
+    }
+  }
+});
+
+test("menu text keeps 4.5:1 in every stock Omarchy theme", () => {
+  for (const [name, colors] of Object.entries(themes)) {
+    const m = menuColors(colors);
+    for (const [text, surface] of [
+      ["text", "bar"], ["text", "menu"], ["disabled", "menu"], ["selectedText", "selected"],
+    ]) {
+      const ratio = contrast(m[text], m[surface]);
+      assert.ok(ratio >= 4.5, `${name}: menu ${text} on ${surface} is ${ratio.toFixed(2)}`);
     }
   }
 });

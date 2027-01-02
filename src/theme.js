@@ -140,6 +140,21 @@ export function themeVariables(colors) {
   };
 }
 
+/** The menu bar and its menus, which GTK draws: page colors whose pairs
+    themeVariables already made readable. */
+export function menuColors(colors) {
+  const v = themeVariables(colors);
+  return {
+    bar: v["--sidebar-bg"],
+    menu: v["--surface"],
+    text: v["--text"],
+    disabled: v["--muted"],
+    border: v["--border"],
+    selected: v["--accent-fill"],
+    selectedText: v["--on-accent"],
+  };
+}
+
 let applied = [];
 
 export function applyTheme(colors, root = document.documentElement) {
@@ -153,10 +168,15 @@ export function applyTheme(colors, root = document.documentElement) {
 
 const tauri = globalThis.window?.__TAURI__;
 if (tauri?.core && tauri.event) {
+  const follow = (colors) => {
+    applyTheme(colors);
+    return tauri.core.invoke("color_menus", { colors: colors ? menuColors(colors) : null });
+  };
   // Listen first: a switch between the two calls is then not missed.
   tauri.event
-    .listen("omarchy-theme", ({ payload }) => applyTheme(payload))
+    .listen("omarchy-theme", ({ payload }) =>
+      follow(payload).catch((err) => console.error("Could not color the menus:", err)))
     .then(() => tauri.core.invoke("omarchy_theme"))
-    .then((colors) => applyTheme(colors))
+    .then(follow)
     .catch((err) => console.error("Could not follow the Omarchy theme:", err));
 }

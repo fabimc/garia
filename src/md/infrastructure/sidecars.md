@@ -21,6 +21,11 @@ Garia ships three tools so downloads do not depend on system package managers. `
 - Sites break often; the updated user copy is the better bet.
 - Zipapp needs Python 3.10+. Look past `/usr/bin/python3` to a newer system installation when needed.
 
+## Packages without all three
+
+- A distribution package can leave out ffmpeg and yt-dlp and depend on the system's. Garia then uses those.
+- The license texts name only the copies that Garia ships. For a tool it does not ship, they say that the copy is the system's.
+
 ## Related
 
 - Scripts: `scripts/sidecar.sh`, `scripts/build-*-sidecar.sh`, `scripts/fetch-ytdlp-sidecar.sh`

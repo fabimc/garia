@@ -33,6 +33,7 @@ import {
   formatEmptyQueueState,
   formatRecoverableNextStep,
   formatFfmpegMergeLine,
+  renderShippedLicenses,
   formatCaptureFlowHint,
   formatMediaQualityLabel,
   formatTorrentStateMessage,
@@ -452,6 +453,19 @@ test("recoverable failures name a next step", () => {
 test("ffmpeg merge line reflects bundled vs missing", () => {
   assert.match(formatFfmpegMergeLine({ hasFfmpeg: false }), /missing/i);
   assert.match(formatFfmpegMergeLine({ hasFfmpeg: true, ffmpegSource: "bundled" }), /ships/i);
+  assert.match(formatFfmpegMergeLine({ hasFfmpeg: true, ffmpegSource: "system" }), /your own/i);
+});
+
+test("a tool left to the system loses the license of the shipped copy", () => {
+  const lines = { ffmpeg: { textContent: "LGPL-2.1." }, "yt-dlp": { textContent: "Unlicense." } };
+  const root = { querySelector: (q) => lines[q.match(/"(.+)"/)[1]] ?? null };
+  renderShippedLicenses([
+    { id: "aria2", shipped: false },
+    { id: "ffmpeg", shipped: false },
+    { id: "yt-dlp", shipped: true },
+  ], root);
+  assert.match(lines.ffmpeg.textContent, /your system/);
+  assert.equal(lines["yt-dlp"].textContent, "Unlicense.");
 });
 
 test("capture hints name the source", () => {
