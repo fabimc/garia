@@ -780,7 +780,7 @@ function videoToolsSummary() {
     return {
       text:
         "No yt-dlp found, so video pages can't be read. Install with " +
-        "your Linux package manager, or Python 3.10+ so Garia can use the copy it ships.",
+        "your Linux package manager, or Python 3.11+ so Garia can use the copy it ships.",
       missing: true,
     };
   }

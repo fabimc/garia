@@ -63,7 +63,7 @@ For a more detailed description, dependencies, sidecar notes, signing, and the r
 | Node.js | 18+ | distro package or nvm |
 | WebKitGTK / build deps | — | `libwebkit2gtk-4.1-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf pkg-config build-essential` |
 
-aria2 and ffmpeg are not on those lists. Garia builds both and bundles them — see [Sidecars](docs/Sidecars.md). Video pages also need [yt-dlp](https://github.com/yt-dlp/yt-dlp); a copy is fetched into the bundle, and a `yt-dlp` on `PATH` is preferred if you have one. Linux needs a `python3` 3.10+ for the bundled zipapp.
+aria2 and ffmpeg are not on those lists. Garia builds both and bundles them — see [Sidecars](docs/Sidecars.md). Video pages also need [yt-dlp](https://github.com/yt-dlp/yt-dlp); a copy is fetched into the bundle, and a `yt-dlp` on `PATH` is preferred if you have one. Linux needs a `python3` 3.11+ for the bundled zipapp.
 
 ### Building Garia from Git (first time)
 

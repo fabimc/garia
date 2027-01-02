@@ -2883,7 +2883,7 @@ fn python_for(zipapp: &Path) -> Option<(Vec<String>, String)> {
         }
         let ok = run_capped(
             &python,
-            &["-c".to_string(), "import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)".to_string()],
+            &["-c".to_string(), "import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)".to_string()],
             10,
         )
         .map(|o| o.status.success())
